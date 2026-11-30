@@ -41,7 +41,7 @@
         <license>MIT</license>
     </extension>
 </addon>
-<addon id="skin.plex.km" version="1.0.248" name="skin.plex.km" provider-name="KM">
+<addon id="skin.plex.km" version="1.0.249" name="skin.plex.km" provider-name="KM">
     <requires>
         <import addon="xbmc.gui" version="5.17.0" />
         <import addon="plugin.video.km" version="1.0.226" />
@@ -197,7 +197,7 @@
         <license>MIT</license>
     </extension>
 </addon>
-<addon id="script.pkm.setup" name="PlexKM 설치 도우미" version="0.1.40" provider-name="KM">
+<addon id="script.pkm.setup" name="PlexKM 설치 도우미" version="0.1.41" provider-name="KM">
     <requires>
         <import addon="xbmc.python" version="3.0.0" />
     </requires>
