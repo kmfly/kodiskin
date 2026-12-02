@@ -1858,7 +1858,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
             return
         win = ctk.CTkToplevel(self)
         win.title('TV로 보내기 - PlexKM 쉴드')
-        win.geometry('520x560')
+        win.geometry('540x620')
         win.resizable(False, False)
         win.transient(self)
         self.tv_window = win
@@ -1898,7 +1898,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         link_btn = ctk.CTkButton(link_frame, text='이동', width=70, height=36,
                                  font=ctk.CTkFont(size=13, weight='bold'))
         link_btn.pack(side='left', padx=(0, 14), pady=8)
-        guide_lbl = ctk.CTkLabel(win, text='', wraplength=440, justify='center', font=ctk.CTkFont(size=12),
+        guide_lbl = ctk.CTkLabel(win, text='', wraplength=480, justify='left', font=ctk.CTkFont(size=12),
                                  text_color='#A0A0A0')
         busy = {'on': False}
 
@@ -1927,8 +1927,20 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                 code_lbl.configure(text=code)
                 copy_btn.configure(command=do_copy, text='복사')
                 link_lbl.configure(text=url.replace('https://', ''))
-                link_btn.configure(command=lambda: webbrowser.open(url))
-                guide_lbl.configure(text='① [이동]으로 구글 페이지 열기\n② 코드 [복사] → 구글 페이지에 붙여넣기(Ctrl+V) → 계속')
+                def go_url():
+                    link_btn.configure(text='여는 중', state='disabled')
+                    def _open():
+                        try:
+                            os.startfile(url)  # Windows 기본 브라우저로 바로 열기 (webbrowser 모듈보다 빠름)
+                        except Exception:
+                            webbrowser.open(url)
+                    threading.Thread(target=_open, daemon=True).start()
+                    win.after(1500, lambda: link_btn.configure(text='이동', state='normal') if win.winfo_exists() else None)
+                link_btn.configure(command=go_url)
+                guide_lbl.configure(text='① [이동]으로 구글 페이지 열기\n'
+                                         '② 코드 [복사] → 구글 페이지에 붙여넣기(Ctrl+V) → 계속 → 계정 선택\n'
+                                         '③ "Google에서 확인하지 않은 앱" 경고가 나오면 [고급] → [이동(안전하지 않음)]\n'
+                                         '    (내가 방금 만든 앱이라 나오는 정상 경고입니다) → [계속]')
                 if not code_frame.winfo_ismapped():
                     code_frame.pack(pady=(8, 0))
                     link_frame.pack(pady=(8, 0))
