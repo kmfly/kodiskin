@@ -1608,70 +1608,6 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
             self.tv_btn.configure(state='normal')
         self.after(0, _apply)
 
-    def auto_approve_device(self, code, email, log):
-        """TV에 뜬 로그인 코드를 로그인된 브라우저로 google.com/device 에서 자동 승인. 성공 시 True."""
-        BTN = re.compile(r'^\s*(다음|계속|허용|고급|Next|Continue|Allow|Advanced|확인|Confirm)\s*$', re.I)
-        GOTO = re.compile(r'(이동|Go to).*(안전하지|unsafe)', re.I)
-        try:
-            with sync_playwright() as p:
-                ctx = self._launch_browser(p, self._profile_base())
-                try:
-                    page = ctx.pages[0]
-                    page.set_default_timeout(15000)
-                    page.goto('https://www.google.com/device', wait_until='domcontentloaded')
-                    box = None
-                    for _ in range(10):
-                        box = self._first_visible(page.locator('input[type="text"], input[name="user_code"], input:not([type])'))
-                        if box:
-                            break
-                        time.sleep(1)
-                    if not box:
-                        log('자동 승인: 코드 입력칸을 찾지 못했습니다')
-                        return False
-                    box.fill(code)
-                    box.press('Enter')
-                    log('자동 승인: 코드를 입력했습니다')
-                    last = ''
-                    for _ in range(30):
-                        time.sleep(1.5)
-                        url = page.url
-                        try:
-                            body = page.inner_text('body', timeout=3000)
-                        except Exception:
-                            body = ''
-                        if re.search(r'(로그인했습니다|You.?ve signed in|Success|성공)', body, re.I):
-                            return True
-                        acct = None
-                        if email:
-                            acct = self._first_visible(page.locator('[data-identifier="%s"], [data-email="%s"]' % (email, email)))
-                        if acct:
-                            acct.click(); log('자동 승인: 계정 선택'); continue
-                        link = self._first_visible(page.get_by_text(GOTO))
-                        if link:
-                            link.click(); log('자동 승인: 확인되지 않은 앱 → 이동'); continue
-                        clicked = False
-                        for b in page.locator('button, [role="button"]').all():
-                            try:
-                                if b.is_visible() and BTN.match((b.inner_text() or '').strip()):
-                                    t = b.inner_text().strip()
-                                    if t != last or True:
-                                        b.click(); log('자동 승인: [%s] 클릭' % t); clicked = True; last = t
-                                        break
-                            except Exception:
-                                pass
-                        if not clicked:
-                            continue
-                    return False
-                finally:
-                    try:
-                        ctx.close()
-                    except Exception:
-                        pass
-        except Exception as e:
-            self.debug_only_log('auto_approve error:\n' + traceback.format_exc())
-            log('자동 승인 실패: ' + str(e)[:100])
-            return False
-
     # ------------------------------------------------------------------ TV로 보내기
     def open_tv_send(self):
         if not self.generated_data:
@@ -1683,7 +1619,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
             return
         win = ctk.CTkToplevel(self)
         win.title('TV로 보내기 - PlexKM 쉴드')
-        win.geometry('520x430')
+        win.geometry('520x560')
         win.resizable(False, False)
         win.transient(self)
         self.tv_window = win
@@ -1710,37 +1646,50 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                                  font=ctk.CTkFont(size=14, weight='bold'))
         send_btn.pack(pady=(8, 8))
         status.pack(pady=(4, 0), padx=24)
-        link_btn = ctk.CTkButton(win, text='', height=30, fg_color='transparent', hover_color='#2A2A2A',
-                                 text_color='#64B5F6', font=ctk.CTkFont(size=13, underline=True),
+        code_frame = ctk.CTkFrame(win, fg_color='#2B2B2B', corner_radius=10)
+        code_lbl = ctk.CTkLabel(code_frame, text='', font=ctk.CTkFont(family='Consolas', size=26, weight='bold'),
+                                text_color='#FFE082')
+        code_lbl.pack(side='left', padx=(18, 10), pady=10)
+        copy_btn = ctk.CTkButton(code_frame, text='복사', width=70, height=36,
+                                 font=ctk.CTkFont(size=13, weight='bold'))
+        copy_btn.pack(side='left', padx=(0, 14), pady=10)
+        link_btn = ctk.CTkButton(win, text='', height=34, fg_color='transparent', hover_color='#2A2A2A',
+                                 text_color='#64B5F6', font=ctk.CTkFont(size=14, underline=True),
                                  cursor='hand2')
+        guide_lbl = ctk.CTkLabel(win, text='', wraplength=470, justify='center', font=ctk.CTkFont(size=12),
+                                 text_color='#A0A0A0')
         busy = {'on': False}
 
         def show_link(url, code):
             def _a():
                 if not win.winfo_exists():
                     return
-                def go():
-                    copied = False
+                def do_copy():
+                    ok = False
                     try:
                         self.clipboard_clear()
                         self.clipboard_append(code)
                         self.update()
-                        copied = True
+                        ok = True
                     except Exception:
                         pass
                     try:  # 창이 닫혀도 남도록 윈도우 클립보드에도 직접 넣음
                         import subprocess
                         subprocess.run(['clip'], input=code.encode('ascii', 'ignore'), check=True,
                                        creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
-                        copied = True
+                        ok = True
                     except Exception:
                         pass
-                    link_btn.configure(text=('코드 %s 복사됨 · 구글 페이지에 붙여넣기 (Ctrl+V)' % code) if copied
-                                       else ('코드 %s 를 직접 입력하세요' % code))
-                    webbrowser.open(url)
-                link_btn.configure(text=url.replace('https://', '') + ' 열기 (코드 자동 복사)', command=go)
-                if not link_btn.winfo_ismapped():
-                    link_btn.pack(pady=(2, 0))
+                    copy_btn.configure(text='복사됨' if ok else '실패')
+                    win.after(1800, lambda: copy_btn.configure(text='복사') if win.winfo_exists() else None)
+                code_lbl.configure(text=code)
+                copy_btn.configure(command=do_copy, text='복사')
+                link_btn.configure(text=url.replace('https://', '') + ' 열기', command=lambda: webbrowser.open(url))
+                guide_lbl.configure(text='① 링크를 눌러 구글 페이지를 열고  ② 위 코드를 [복사]해서 붙여넣기(Ctrl+V)  ③ 계속')
+                if not code_frame.winfo_ismapped():
+                    code_frame.pack(pady=(8, 0))
+                    link_btn.pack(pady=(6, 0))
+                    guide_lbl.pack(pady=(2, 0), padx=24)
             self.after(0, _a)
 
         def say(text, color='#DDDDDD'):
@@ -1779,15 +1728,8 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                         url = info.get('url') or 'https://www.google.com/device'
                         if not url.startswith('http'):
                             url = 'https://' + url
-                        say(f"TV에 뜬 로그인 코드: {shown}\n아래 링크를 눌러 열고 코드를 입력하세요", '#FFE082')
+                        say('TV에 로그인 코드가 나왔습니다. 아래 순서대로 진행하세요', '#FFE082')
                         show_link(url, shown)
-                        def _auto(code=shown):
-                            say(f"TV에 뜬 로그인 코드: {code}\n자동으로 승인하는 중... (안 되면 아래 링크를 눌러 직접 입력)", '#FFE082')
-                            ok_a = self.auto_approve_device(code, (self.account_email or ''),
-                                                            lambda m: (self.log('[TV] ' + m)))
-                            if not ok_a:
-                                say(f"자동 승인이 안 됐습니다. 아래 링크를 눌러 코드 {code} 를 입력하세요", '#FFE082')
-                        threading.Thread(target=_auto, daemon=True).start()
                     elif st == 'syncing':
                         say(info.get('msg') or '연결됨 · 구독 채널을 가져오는 중', '#A5D6A7')
                     elif st == 'done':
