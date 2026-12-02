@@ -1611,8 +1611,14 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
             if delete_ids:
                 self._pm_status('삭제 완료 · 목록을 다시 불러오는 중...', '#A5D6A7')
             projects = self._list_projects(token)
-            if delete_ids:  # 삭제 직후 목록에 잠시 남아 보이는 것 방지
-                projects = [p for p in projects if p.get('projectId') not in set(delete_ids)]
+            # 삭제 직후 구글 목록에 잠시 남아 보이는 것 방지: 최근 10분 안에 지운 프로젝트는 숨김
+            now = time.time()
+            gone = getattr(self, '_recently_deleted', {})
+            for pid in (delete_ids or []):
+                gone[pid] = now
+            gone = {k: t for k, t in gone.items() if now - t < 600}
+            self._recently_deleted = gone
+            projects = [p for p in projects if p.get('projectId') not in gone]
             self.log(f'[프로젝트] 활성 프로젝트 {len(projects)}개')
             self.after(0, lambda: self._show_project_window(projects))
             if delete_ids:
