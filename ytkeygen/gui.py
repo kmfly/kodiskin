@@ -1089,13 +1089,19 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
     def _next_project_number(self, token):
         """내 계정의 기존 'Kodi YouTube N' 프로젝트를 조회해 다음 번호 계산."""
         try:
-            res = self._gcp_call('GET', CRM + 'projects:search?pageSize=500', token, retries=2)
-            nums = []
-            for prj in res.get('projects', []):
+            # 삭제(대기)된 프로젝트는 빼고, 비어 있는 가장 작은 번호를 씀 (지운 번호는 다시 사용)
+            gone = getattr(self, '_recently_deleted', {})
+            nums = set()
+            for prj in self._list_projects(token):
+                if prj.get('projectId') in gone:
+                    continue
                 m = re.fullmatch(r'Kodi YouTube(?:\s+(\d+))?', prj.get('displayName', '').strip())
                 if m:
-                    nums.append(int(m.group(1) or 1))
-            return max(nums) + 1 if nums else 1
+                    nums.add(int(m.group(1) or 1))
+            n = 1
+            while n in nums:
+                n += 1
+            return n
         except Exception as e:
             self.debug_only_log(f'Project search failed, default number 1: {e}')
             return 1
