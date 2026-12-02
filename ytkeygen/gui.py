@@ -1596,9 +1596,11 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
             token = self._ensure_token()
             if delete_ids:
                 last = self._read_last_project()
-                for pid in delete_ids:
+                for n, pid in enumerate(delete_ids, 1):
                     self.log(f'[프로젝트] 삭제 중: {pid}...')
+                    self._pm_status(f'삭제 중... ({n}/{len(delete_ids)})  {pid}', '#FFB74D', pid, '삭제 중...')
                     self._gcp_call('DELETE', CRM + 'projects/' + pid, token, retries=3)
+                    self._pm_status(f'삭제 중... ({n}/{len(delete_ids)})  {pid} 완료', '#FFB74D', pid, '삭제됨')
                     if pid == last:
                         try:
                             os.remove(self.last_project_path)
@@ -1606,15 +1608,38 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                             pass
                 self.log(f'[프로젝트] {len(delete_ids)}개 삭제 완료 (30일 동안 복구 가능)')
             self.log('[프로젝트] 목록 불러오는 중...')
+            if delete_ids:
+                self._pm_status('삭제 완료 · 목록을 다시 불러오는 중...', '#A5D6A7')
             projects = self._list_projects(token)
+            if delete_ids:  # 삭제 직후 목록에 잠시 남아 보이는 것 방지
+                projects = [p for p in projects if p.get('projectId') not in set(delete_ids)]
             self.log(f'[프로젝트] 활성 프로젝트 {len(projects)}개')
             self.after(0, lambda: self._show_project_window(projects))
+            if delete_ids:
+                self._pm_status(f'{len(delete_ids)}개 삭제 완료 (30일 동안 Cloud Console에서 복구 가능)', '#A5D6A7')
         except Exception as e:
             self.debug_only_log('Project task error:\n' + traceback.format_exc())
             self.log('오류 (프로젝트): ' + str(e))
+            self._pm_status('오류: ' + str(e)[:120], '#FF8A80', enable=True)
         finally:
             self.is_running = False
             self._set_busy(False)
+
+    def _pm_status(self, text, color='#A0A0A0', pid=None, row_text=None, enable=False):
+        """프로젝트 관리 창: 진행 상태 줄 / 해당 행 표시 / 버튼 다시 켜기."""
+        def _a():
+            ui = getattr(self, '_pm_ui', None)
+            if not ui or not ui['win'].winfo_exists():
+                return
+            ui['status'].configure(text=text, text_color=color)
+            if pid and pid in ui['rows']:
+                cb, base = ui['rows'][pid]
+                cb.configure(text=f'{base}   ← {row_text}', text_color='#FFB74D' if row_text != '삭제됨' else '#777777',
+                             state='disabled')
+            if enable:
+                for b in ui['buttons']:
+                    b.configure(state='normal')
+        self.after(0, _a)
 
     @staticmethod
     def _is_kodi_project(p):
@@ -1625,7 +1650,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         if win is None or not win.winfo_exists():
             win = ctk.CTkToplevel(self)
             win.title('Google Cloud 프로젝트 관리 - Created by KM')
-            win.geometry('640x480')
+            win.geometry('640x520')
             win.transient(self)
             self.project_window = win
         for child in win.winfo_children():
@@ -1638,12 +1663,14 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         kodi_only = ctk.BooleanVar(value=True)
         list_frame = ctk.CTkScrollableFrame(win, height=330)
         row_vars = []
+        rows = {}
         last = self._read_last_project()
 
         def render():
             for child in list_frame.winfo_children():
                 child.destroy()
             row_vars.clear()
+            rows.clear()
             shown = [p for p in projects if not kodi_only.get() or self._is_kodi_project(p)]
             if not shown:
                 ctk.CTkLabel(list_frame, text='(프로젝트 없음)', text_color='#A0A0A0').pack(pady=20)
@@ -1652,16 +1679,21 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                 pid = p.get('projectId', '')
                 created = p.get('createTime', '')[:10]
                 mark = '  ★ 마지막' if pid == last else ''
-                ctk.CTkCheckBox(list_frame, variable=var,
-                                text=f"{p.get('displayName', '')}   |   {pid}   |   {created}{mark}",
-                                font=ctk.CTkFont(family='Consolas', size=12)).pack(anchor='w', padx=6, pady=3)
+                base = f"{p.get('displayName', '')}   |   {pid}   |   {created}{mark}"
+                cb = ctk.CTkCheckBox(list_frame, variable=var, text=base,
+                                     font=ctk.CTkFont(family='Consolas', size=12))
+                cb.pack(anchor='w', padx=6, pady=3)
                 row_vars.append((pid, var))
+                rows[pid] = (cb, base)
 
         ctk.CTkLabel(top, text=f'활성 프로젝트: {len(projects)}개',
                      font=ctk.CTkFont(size=13, weight='bold')).pack(side='left')
         ctk.CTkCheckBox(top, text='Kodi YouTube 프로젝트만 표시', variable=kodi_only,
                         command=render).pack(side='right')
         list_frame.pack(fill='both', expand=True, padx=12, pady=4)
+        status = ctk.CTkLabel(win, text='', font=ctk.CTkFont(size=13, weight='bold'), anchor='w')
+        status.pack(fill='x', padx=16)
+        buttons = []
         render()
 
         def selected():
@@ -1682,6 +1714,13 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                 return
             self.is_running = True
             self._set_busy(True, '프로젝트 삭제 중...')
+            for b in buttons:
+                b.configure(state='disabled')
+            for pid in ids:
+                if pid in rows:
+                    cb, base = rows[pid]
+                    cb.configure(text=f'{base}   ← 삭제 대기', text_color='#FFB74D', state='disabled')
+            status.configure(text=f'선택한 {len(ids)}개 삭제를 시작합니다... (창을 닫지 마세요)', text_color='#FFB74D')
             threading.Thread(target=self._project_task, args=(ids,), daemon=True).start()
 
         def do_reuse():
@@ -1701,15 +1740,23 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                 return
             self.is_running = True
             self._set_busy(True, '프로젝트 불러오는 중...')
+            for b in buttons:
+                b.configure(state='disabled')
+            status.configure(text='목록을 다시 불러오는 중...', text_color='#A0A0A0')
             threading.Thread(target=self._project_task, args=(None,), daemon=True).start()
 
         bottom = ctk.CTkFrame(win, fg_color='transparent')
         bottom.pack(fill='x', padx=12, pady=(4, 12))
-        ctk.CTkButton(bottom, text='선택 삭제', fg_color='#C62828', hover_color='#8E0000',
-                      command=do_delete).pack(side='left')
-        ctk.CTkButton(bottom, text='재사용으로 지정', command=do_reuse).pack(side='left', padx=8)
-        ctk.CTkButton(bottom, text='새로고침', fg_color='#455A64', hover_color='#37474F',
-                      command=do_refresh).pack(side='right')
+        b_del = ctk.CTkButton(bottom, text='선택 삭제', fg_color='#C62828', hover_color='#8E0000',
+                              text_color_disabled='#707070', command=do_delete)
+        b_del.pack(side='left')
+        b_reuse = ctk.CTkButton(bottom, text='재사용으로 지정', text_color_disabled='#707070', command=do_reuse)
+        b_reuse.pack(side='left', padx=8)
+        b_ref = ctk.CTkButton(bottom, text='새로고침', fg_color='#455A64', hover_color='#37474F',
+                              text_color_disabled='#707070', command=do_refresh)
+        b_ref.pack(side='right')
+        buttons[:] = [b_del, b_reuse, b_ref]
+        self._pm_ui = {'win': win, 'status': status, 'rows': rows, 'buttons': buttons}
 
     def _update_results(self, api_key, client_id, client_secret):
         def _apply():
