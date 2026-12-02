@@ -347,7 +347,16 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
     def reset_account(self):
         """계정을 바꿀 때: 저장된 로그인(브라우저 프로필)·토큰·마지막 프로젝트·입력값을 모두 지우고 처음 상태로."""
         if self.is_running:
-            messagebox.showinfo('다시 시작', '자동화가 진행 중입니다. 끝난 뒤에 눌러 주세요.')
+            if not messagebox.askyesno(
+                    '중단하고 처음부터',
+                    '진행 중인 작업을 중단하고 처음 상태로 되돌립니다.\n'
+                    '(저장된 구글 로그인 정보도 지워집니다. 이미 만든 구글 프로젝트는 지워지지 않습니다.)\n\n'
+                    '계속할까요?'):
+                return
+            self._abort_running()
+            self.log('[중단] 진행 중인 작업을 멈추는 중...')
+            self._reset_wait = 0
+            self.after(500, self._reset_after_abort)
             return
         if not messagebox.askyesno(
                 '계정 변경 / 다시 시작',
@@ -357,6 +366,29 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                 '- 이미 만든 구글 프로젝트와 api_keys.json 파일은 지워지지 않습니다\n\n'
                 '계속할까요?'):
             return
+        self._do_reset()
+
+    def _abort_running(self):
+        """자동화용 브라우저(Chrome/Edge)를 강제로 닫아 진행 중인 작업을 중단시킨다."""
+        try:
+            import subprocess
+            ps = ("Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*KodiYTKeyGen_Profile*' } "
+                  "| ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }")
+            subprocess.run(['powershell', '-NoProfile', '-Command', ps], timeout=20,
+                           creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        except Exception as e:
+            self.debug_only_log('abort error: ' + str(e))
+
+    def _reset_after_abort(self):
+        if self.is_running and self._reset_wait < 40:
+            self._reset_wait += 1
+            if self._reset_wait % 6 == 0:
+                self._abort_running()
+            self.after(500, self._reset_after_abort)
+            return
+        self._do_reset()
+
+    def _do_reset(self):
         failed = []
         base = self._profile_base()
         for suffix in ('_chrome', '_msedge', ''):
@@ -471,11 +503,11 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
             if busy:
                 self.start_btn.configure(state='disabled', text=text)
                 self.manage_btn.configure(state='disabled')
-                self.reset_btn.configure(state='disabled')
+                self.reset_btn.configure(state='normal', text='중단하고 처음부터')
             else:
                 self.start_btn.configure(state='normal', text='발급 시작')
                 self.manage_btn.configure(state='normal')
-                self.reset_btn.configure(state='normal')
+                self.reset_btn.configure(state='normal', text='계정 변경 / 다시 시작')
                 self._refresh_reuse_checkbox()
         self.after(0, _apply)
 
