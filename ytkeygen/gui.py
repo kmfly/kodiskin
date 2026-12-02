@@ -177,6 +177,19 @@ def exact(text):
     return re.compile(r'^\s*' + text + r'\s*$', re.I)
 
 
+class _Aborted(BaseException):
+    """[중단하고 처음부터] 로 멈춘 실행을 즉시 끝내기 위한 신호 (except Exception 에 잡히지 않음)."""
+
+
+_RUN_GEN = [0]  # 현재 유효한 실행 번호. 바뀌면 이전 실행 스레드는 다음 확인 지점에서 바로 끝난다.
+
+
+def _abort_check():
+    g = getattr(threading.current_thread(), '_kgen', None)
+    if g is not None and g != _RUN_GEN[0]:
+        raise _Aborted()
+
+
 class ApiError(RuntimeError):
     def __init__(self, code, body):
         super().__init__(f'API HTTP {code}: {body[:400]}')
@@ -231,6 +244,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
             pass
 
     def log(self, message, force=False):
+        _abort_check()
         self._write_file_log(message)
         if self._muted and not force:
             return
@@ -246,6 +260,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         self._write_file_log('[DEBUG] ' + message)
 
     def set_progress(self, value):
+        _abort_check()
         self.after(0, lambda: self.progress_bar.set(value))
 
     # ------------------------------------------------------------------ UI
@@ -360,11 +375,13 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                 return
             # 즉시 화면을 처음 상태로 돌리고, 브라우저 종료·로그인 정보 삭제는 뒤에서 처리 (기다리지 않음)
             self._gen += 1
+            _RUN_GEN[0] = self._gen  # 이전 실행 스레드는 다음 확인 지점에서 스스로 브라우저를 닫고 끝남
             self.is_running = False
             self._set_busy(False)
             self._do_reset(delete_now=False)
             self._muted = True  # 멈추는 중인 이전 작업의 로그가 화면에 섞이지 않게
-            threading.Thread(target=self._abort_and_clean, daemon=True).start()
+            self._clean_thread = threading.Thread(target=self._abort_and_clean, daemon=True)
+            self._clean_thread.start()
             return
         if not messagebox.askyesno(
                 '계정 변경 / 다시 시작',
@@ -541,7 +558,10 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                 self.reset_btn.configure(state='normal', text='계정 변경 / 다시 시작', fg_color='#8D6E63', hover_color='#6D4C41',
                                           text_color='#FFFFFF', font=ctk.CTkFont(size=13))
                 self._refresh_reuse_checkbox()
-        self.after(0, _apply)
+        if threading.current_thread() is threading.main_thread():
+            _apply()
+        else:
+            self.after(0, _apply)
 
     def _refresh_reuse_checkbox(self):
         last = self._read_last_project()
@@ -552,10 +572,18 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
             self.reuse_chk.configure(text='마지막 프로젝트 재사용 (없음)', state='disabled')
 
     def start_process(self):
+        t = getattr(self, '_clean_thread', None)
+        if t is not None and t.is_alive():  # 중단 후 정리(브라우저 종료·로그인 정보 삭제)가 끝나면 바로 시작
+            self._btn(self.start_btn, False, text='정리 중...')
+            self.after(300, self.start_process)
+            return
         if self.is_running or not self._read_options():
+            if not self.is_running:
+                self._btn(self.start_btn, True, '#1F6AA5', '#144870', text='발급 시작')
             return
         self.is_running = True
         self._gen += 1
+        _RUN_GEN[0] = self._gen
         self._muted = False
         self._set_busy(True)
         self._btn(self.tv_btn, False)
@@ -704,6 +732,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
 
     @staticmethod
     def _first_visible(locator):
+        _abort_check()
         try:
             for el in locator.all():
                 try:
@@ -1400,6 +1429,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
     # ------------------------------------------------------------------ 메인 흐름
     def _run_automation(self, reuse):
         gen = self._gen
+        threading.current_thread()._kgen = gen
         user_data_dir = self._profile_base()
         context = None
         try:
@@ -1492,7 +1522,16 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                 self.set_progress(1.0)
                 self.log('완료! 저장 위치: ' + default_json)
 
+        except _Aborted:
+            self.debug_only_log('run aborted by user')
+            try:
+                if context:
+                    context.close()
+            except BaseException:
+                pass
         except Exception as e:
+            if gen != self._gen:  # 중단으로 브라우저가 닫혀 난 오류는 무시
+                return
             self.debug_only_log('FATAL Traceback:\n' + traceback.format_exc())
             self.log('오류: ' + str(e))
             self.set_progress(0)
