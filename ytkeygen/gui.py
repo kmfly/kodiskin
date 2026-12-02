@@ -206,7 +206,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
     def __init__(self):
         super().__init__()
         self.title(f'{APP_NAME} v{APP_VERSION} - Created by KM')
-        self.geometry('680x830')
+        self.geometry('680x860')
         self.resizable(False, False)
         self.generated_data = None
         self.is_running = False
@@ -243,8 +243,58 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         except Exception:
             pass
 
+    STEP_ETA = (('동의 화면', '보통 1~2분'), ('Branding', '보통 1~3분'), ('프로덕션', '보통 1분 안팎'),
+                ('TV 클라이언트', '보통 1분 안팎'), ('활성화', '보통 30초~1분'), ('프로젝트 생성', '보통 20~40초'),
+                ('인증', '로그인 포함 1~2분'), ('브라우저 실행', '보통 몇 초'))
+
+    @staticmethod
+    def _fmt_sec(sec):
+        sec = int(sec)
+        return f'{sec // 60}분 {sec % 60:02d}초' if sec >= 60 else f'{sec}초'
+
+    def _track_step(self, message):
+        """'...'로 끝나는 단계 로그를 진행 중 단계로 기억하고, 앞 단계가 오래 걸렸으면 소요 시간을 남긴다."""
+        now = time.time()
+        prev = self._step
+        msg = message.strip()
+        if prev and now - prev[1] >= 10 and not msg.startswith('[복사됨]'):
+            self._write_file_log(f'   · 소요 {self._fmt_sec(now - prev[1])}')
+            self._append_box(f'     · 소요 {self._fmt_sec(now - prev[1])}')
+        if msg.endswith('...') and not msg.startswith('[복사됨]'):
+            eta = next((e for k, e in self.STEP_ETA if k in msg), '')
+            self._step = (msg.lstrip('- ').rstrip('.').strip(), now, eta)
+        elif prev and now - prev[1] >= 10:
+            self._step = None
+
+    def _append_box(self, line):
+        def _a():
+            self.log_box.configure(state='normal')
+            self.log_box.insert('end', line + '\n')
+            self.log_box.see('end')
+            self.log_box.configure(state='disabled')
+        self.after(0, _a)
+
+    def _tick_step(self):
+        try:
+            if self.is_running and self._step:
+                name, t0, eta = self._step
+                txt = f'진행 중: {name}  ·  {self._fmt_sec(time.time() - t0)} 경과' + (f'  ({eta})' if eta else '')
+                self.step_lbl.configure(text=txt)
+            else:
+                self.step_lbl.configure(text='')
+                if not self.is_running:
+                    self._step = None
+        except Exception:
+            pass
+        self.after(1000, self._tick_step)
+
     def log(self, message, force=False):
         _abort_check()
+        if not self._muted or force:
+            try:
+                self._track_step(message)
+            except Exception:
+                pass
         self._write_file_log(message)
         if self._muted and not force:
             return
@@ -321,7 +371,12 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         self.reuse_chk.pack(anchor='w', padx=15, pady=(0, 8))
 
         self.progress_bar = ctk.CTkProgressBar(control_frame, height=10)
-        self.progress_bar.pack(fill='x', padx=15, pady=(0, 12))
+        self.progress_bar.pack(fill='x', padx=15, pady=(0, 4))
+        self.step_lbl = ctk.CTkLabel(control_frame, text='', anchor='w', height=18,
+                                     font=ctk.CTkFont(size=12), text_color='#FFD54F')
+        self.step_lbl.pack(fill='x', padx=15, pady=(0, 8))
+        self._step = None
+        self.after(1000, self._tick_step)
         self.progress_bar.set(0)
 
         log_head = ctk.CTkFrame(self, fg_color='transparent')
@@ -1251,7 +1306,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         URL은 settings.json의 homepage_url / privacy_url로 바꿀 수 있음."""
         home = self.settings.get('homepage_url') or 'https://kodi.tv'
         privacy = self.settings.get('privacy_url') or 'https://kodi.tv/privacy-policy'
-        self.log('   - Branding 필수 항목(홈페이지/개인정보처리방침 URL) 입력 중...')
+        self.log('   - Branding 필수 항목(홈페이지/개인정보처리방침 URL) 입력 중 (최대 2~3분 소요)...')
         page.goto(f'https://console.cloud.google.com/auth/branding?project={project_id}&hl=en')
         time.sleep(4)
         self._dismiss_banners(page)
