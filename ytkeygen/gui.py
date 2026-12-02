@@ -326,6 +326,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                                     fg_color='#E5B400', hover_color='#B58F00', text_color='#111111',
                                     text_color_disabled='#6B5A1E', state='disabled', command=self.open_tv_send)
         self.tv_btn.pack(fill='x', padx=20, pady=(4, 8))
+        self._btn(self.tv_btn, False)
 
         ctk.CTkLabel(self, text='TV에서 PlexKM 설정 → YouTube → "YouTube API 키 받기"를 실행하면 나오는 4자리 코드를 입력하면 기기로 키가 전송됩니다.',
                      wraplength=620, justify='center', font=ctk.CTkFont(size=12), text_color='#A0A0A0').pack(pady=(0, 15))
@@ -413,7 +414,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
             entry.configure(state='normal')
             entry.delete(0, 'end')
             entry.configure(state='readonly')
-        self.tv_btn.configure(state='disabled')
+        self._btn(self.tv_btn, False)
         self.progress_bar.set(0)
         self.log_box.configure(state='normal')
         self.log_box.delete('1.0', 'end')
@@ -498,16 +499,28 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
     def _token_valid(self):
         return bool(self.token) and time.time() - self.token_time < 50 * 60
 
+    @staticmethod
+    def _btn(btn, enabled, fg='#1F6AA5', hover='#144870', text=None, text_color='#FFFFFF'):
+        """활성/비활성이 한눈에 구분되도록: 비활성은 어두운 회색 바탕 + 흐린 글씨, 활성은 원래 색 + 선명한 글씨."""
+        kw = {}
+        if text is not None:
+            kw['text'] = text
+        if enabled:
+            btn.configure(state='normal', fg_color=fg, hover_color=hover, text_color=text_color, **kw)
+        else:
+            btn.configure(state='disabled', fg_color='#2E2E2E', hover_color='#2E2E2E',
+                          text_color_disabled='#707070', **kw)
+
     def _set_busy(self, busy, text='자동화 진행 중...'):
         def _apply():
             if busy:
-                self.start_btn.configure(state='disabled', text=text)
-                self.manage_btn.configure(state='disabled')
+                self._btn(self.start_btn, False, text=text)
+                self._btn(self.manage_btn, False)
                 self.reset_btn.configure(state='normal', text='중단하고 처음부터', fg_color='#D32F2F', hover_color='#B71C1C',
                                           text_color='#FFFFFF', font=ctk.CTkFont(size=13, weight='bold'))
             else:
-                self.start_btn.configure(state='normal', text='발급 시작')
-                self.manage_btn.configure(state='normal')
+                self._btn(self.start_btn, True, '#1F6AA5', '#144870', text='발급 시작')
+                self._btn(self.manage_btn, True, '#455A64', '#37474F')
                 self.reset_btn.configure(state='normal', text='계정 변경 / 다시 시작', fg_color='#8D6E63', hover_color='#6D4C41',
                                           text_color='#FFFFFF', font=ctk.CTkFont(size=13))
                 self._refresh_reuse_checkbox()
@@ -526,7 +539,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
             return
         self.is_running = True
         self._set_busy(True)
-        self.tv_btn.configure(state='disabled')
+        self._btn(self.tv_btn, False)
         self.set_progress(0.05)
         reuse = self.reuse_var.get() and bool(self._read_last_project())
         threading.Thread(target=self._run_automation, args=(reuse,), daemon=True).start()
@@ -1640,7 +1653,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                 entry.delete(0, 'end')
                 entry.insert(0, val)
                 entry.configure(state='readonly')
-            self.tv_btn.configure(state='normal')
+            self._btn(self.tv_btn, True, '#E5B400', '#B58F00', text_color='#111111')
         self.after(0, _apply)
 
     # ------------------------------------------------------------------ TV로 보내기
