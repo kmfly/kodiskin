@@ -1768,10 +1768,13 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         copy_btn = ctk.CTkButton(code_frame, text='복사', width=70, height=36,
                                  font=ctk.CTkFont(size=13, weight='bold'))
         copy_btn.pack(side='left', padx=(0, 14), pady=10)
-        link_btn = ctk.CTkButton(win, text='', height=34, fg_color='transparent', hover_color='#2A2A2A',
-                                 text_color='#64B5F6', font=ctk.CTkFont(size=14, underline=True),
-                                 cursor='hand2')
-        guide_lbl = ctk.CTkLabel(win, text='', wraplength=470, justify='center', font=ctk.CTkFont(size=12),
+        link_frame = ctk.CTkFrame(win, fg_color='#2B2B2B', corner_radius=10)
+        link_lbl = ctk.CTkLabel(link_frame, text='', font=ctk.CTkFont(size=14), text_color='#DDDDDD')
+        link_lbl.pack(side='left', padx=(18, 10), pady=8)
+        link_btn = ctk.CTkButton(link_frame, text='이동', width=70, height=36,
+                                 font=ctk.CTkFont(size=13, weight='bold'))
+        link_btn.pack(side='left', padx=(0, 14), pady=8)
+        guide_lbl = ctk.CTkLabel(win, text='', wraplength=440, justify='center', font=ctk.CTkFont(size=12),
                                  text_color='#A0A0A0')
         busy = {'on': False}
 
@@ -1799,12 +1802,13 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                     win.after(1800, lambda: copy_btn.configure(text='복사') if win.winfo_exists() else None)
                 code_lbl.configure(text=code)
                 copy_btn.configure(command=do_copy, text='복사')
-                link_btn.configure(text=url.replace('https://', '') + ' 열기', command=lambda: webbrowser.open(url))
-                guide_lbl.configure(text='① 링크를 눌러 구글 페이지를 열고  ② 위 코드를 [복사]해서 붙여넣기(Ctrl+V)  ③ 계속')
+                link_lbl.configure(text=url.replace('https://', ''))
+                link_btn.configure(command=lambda: webbrowser.open(url))
+                guide_lbl.configure(text='① [이동]으로 구글 페이지 열기\n② 코드 [복사] → 구글 페이지에 붙여넣기(Ctrl+V) → 계속')
                 if not code_frame.winfo_ismapped():
                     code_frame.pack(pady=(8, 0))
-                    link_btn.pack(pady=(6, 0))
-                    guide_lbl.pack(pady=(2, 0), padx=24)
+                    link_frame.pack(pady=(8, 0))
+                    guide_lbl.pack(pady=(8, 0), padx=24)
             self.after(0, _a)
 
         def say(text, color='#DDDDDD'):
