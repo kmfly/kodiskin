@@ -1689,7 +1689,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         self.tv_window = win
         ctk.CTkLabel(win, text='TV 화면에 나온 4자리 코드를 입력하세요',
                      font=ctk.CTkFont(size=15, weight='bold')).pack(pady=(20, 4))
-        ctk.CTkLabel(win, text='TV: PlexKM 설정 → YouTube → "YouTube API 키 받기"  (PC와 TV가 같은 Wi-Fi여야 합니다)',
+        ctk.CTkLabel(win, text='TV: PlexKM 설정 → YouTube → "YouTube API 키 받기"  (PC와 TV가 같은 공유기에 연결돼 있으면 됩니다. 유선·무선 모두 가능)',
                      font=ctk.CTkFont(size=11), text_color='#A0A0A0').pack()
         pin_entry = ctk.CTkEntry(win, width=180, height=52, justify='center',
                                  font=ctk.CTkFont(size=28, weight='bold'), placeholder_text='0000')
