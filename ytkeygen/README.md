@@ -4,7 +4,7 @@ PlexKM YouTube 화면에 필요한 API 키와 OAuth 클라이언트(TV용)를 �
 사용 방법은 [docs/YouTube_KeyGen.md](../docs/YouTube_KeyGen.md) 를 보세요.
 
 - 파일: `gui.py` (프로그램 전체), `requirements.txt`, `build.bat`
-- v0.2 추가: **TV로 보내기** (TV의 4자리 코드를 입력하면 같은 Wi-Fi의 PlexKM 쉴드로 바로 전송)
+- v0.2 추가: **TV로 보내기** (TV의 4자리 코드를 입력하면 같은 공유기(유선·무선 모두)의 PlexKM 쉴드로 바로 전송)
 
 ## 직접 실행 (파이썬)
 
