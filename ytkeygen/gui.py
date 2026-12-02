@@ -503,11 +503,13 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
             if busy:
                 self.start_btn.configure(state='disabled', text=text)
                 self.manage_btn.configure(state='disabled')
-                self.reset_btn.configure(state='normal', text='중단하고 처음부터')
+                self.reset_btn.configure(state='normal', text='중단하고 처음부터', fg_color='#D32F2F', hover_color='#B71C1C',
+                                          text_color='#FFFFFF', font=ctk.CTkFont(size=13, weight='bold'))
             else:
                 self.start_btn.configure(state='normal', text='발급 시작')
                 self.manage_btn.configure(state='normal')
-                self.reset_btn.configure(state='normal', text='계정 변경 / 다시 시작')
+                self.reset_btn.configure(state='normal', text='계정 변경 / 다시 시작', fg_color='#8D6E63', hover_color='#6D4C41',
+                                          text_color='#FFFFFF', font=ctk.CTkFont(size=13))
                 self._refresh_reuse_checkbox()
         self.after(0, _apply)
 
