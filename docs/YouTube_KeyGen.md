@@ -73,6 +73,8 @@ TV의 4자리 코드를 입력해 쉴드로 바로 보내면 TV에 저장됩니�
 
 ## 참고
 
+- 소스와 exe 빌드 방법은 저장소의 [ytkeygen](../ytkeygen/README.md) 폴더에 있습니다.
+
 - 생성기는 구글 로그인 정보를 PC의 브라우저 프로필(`%LOCALAPPDATA%\KodiYTKeyGen_Profile_*`)에만 저장합니다. **계정 변경 / 다시 시작** 으로 지울 수 있습니다.
 - OAuth 동의 화면의 홈페이지·개인정보처리방침 주소를 바꾸려면 실행 폴더의 `settings.json` 에 `homepage_url`, `privacy_url` 을 적습니다.
 - 구독 연결은 읽기 전용(`youtube.readonly`)이며 구독 목록과 채널 이름만 읽습니다.
