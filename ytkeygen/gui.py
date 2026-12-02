@@ -244,7 +244,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         except Exception:
             pass
 
-    STEP_ETA = (('동의 화면 생성', '보통 15초 안팎'), ('Branding', '보통 1분 안팎'), ('마무리', '보통 30초 안팎'),
+    STEP_ETA = (('반영되기를', '보통 1~3분'), ('동의 화면 생성', '보통 15초 안팎'), ('Branding', '보통 1분 안팎'), ('마무리', '보통 30초 안팎'),
                 ('6/6', '보통 2~3분'), ('활성화', '보통 10~30초'), ('프로젝트 생성', '보통 10~20초'),
                 ('인증', '로그인 포함 1~2분'), ('브라우저 실행', '보통 몇 초'))
 
@@ -1237,7 +1237,19 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
             op = self._gcp_call('POST', CRM + f'projects/{pid}:undelete', token, {})
             self._wait_operation(CRM, op, token)
             gone.pop(pid, None)
-            self.log('   - 프로젝트 복구 완료')
+            self.log('   - 프로젝트 복구 완료 · 구글에 반영되기를 기다리는 중 (보통 1~3분)...')
+            # 복구 직후에는 다른 구글 서비스가 한동안 '프로젝트 없음(403)'으로 응답함 → 보일 때까지 대기
+            end = time.time() + 300
+            while time.time() < end:
+                try:
+                    self._request('GET', f'{SU}projects/{pid}/services/youtube.googleapis.com', token)
+                    break
+                except ApiError as e:
+                    if e.code not in (403, 404):
+                        break
+                    _abort_check()
+                    time.sleep(10)
+            self.log('   - 복구한 프로젝트 사용 준비 완료')
         with open(self.last_project_path, 'w', encoding='utf-8') as f:
             f.write(pid)
         self.after(0, self._refresh_reuse_checkbox)
