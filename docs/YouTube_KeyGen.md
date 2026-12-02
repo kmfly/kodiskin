@@ -6,7 +6,7 @@ Windows PC에서 자동으로 만들어 주는 프로그램입니다. 만든 키
 
 - 비용: 무료 (결제 정보 필요 없음)
 - 필요한 것: Windows PC, Chrome 또는 Edge, 구글 계정
-- 최신 버전 받기: [Kodi_YouTube_KeyGen.exe 바로 받기](https://github.com/kmfly/kodiskin/releases/download/ytkeygen-v0.1/Kodi_YouTube_KeyGen.exe) (또는 [릴리즈 페이지](https://github.com/kmfly/kodiskin/releases/tag/ytkeygen-v0.1))
+- 최신 버전 받기: [Kodi_YouTube_KeyGen.exe 바로 받기](https://github.com/kmfly/kodiskin/releases/latest) (또는 [릴리즈 페이지](https://github.com/kmfly/kodiskin/releases/latest))
 
 ## 1. 키 만들기 (PC)
 
