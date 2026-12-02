@@ -262,7 +262,11 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
             self._append_box(f'     · 소요 {self._fmt_sec(now - prev[1])}')
         if msg.endswith('...') and not msg.startswith('[복사됨]'):
             eta = next((e for k, e in self.STEP_ETA if k in msg), '')
-            self._step = (msg.lstrip('- ').rstrip('.').strip(), now, eta)
+            name = re.sub(r'\s*\([^)]*\)', '', msg.lstrip('- ').rstrip('.')).strip()  # 괄호 안 안내는 뒤에 따로 표시
+            name = re.sub(r'^\d/6\.\s*', '', name)
+            if len(name) > 34:
+                name = name[:34].rstrip() + '…'
+            self._step = (name, now, eta)
         elif prev and now - prev[1] >= 10:
             self._step = None
 
@@ -278,7 +282,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         try:
             if self.is_running and self._step:
                 name, t0, eta = self._step
-                txt = f'진행 중: {name}  ·  {self._fmt_sec(time.time() - t0)} 경과' + (f'  ({eta})' if eta else '')
+                txt = f'{name}  ·  {self._fmt_sec(time.time() - t0)} 경과' + (f'  ·  {eta}' if eta else '')
                 self.step_lbl.configure(text=txt)
             else:
                 self.step_lbl.configure(text='')
@@ -372,7 +376,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
 
         self.progress_bar = ctk.CTkProgressBar(control_frame, height=10)
         self.progress_bar.pack(fill='x', padx=15, pady=(0, 4))
-        self.step_lbl = ctk.CTkLabel(control_frame, text='', anchor='w', height=18,
+        self.step_lbl = ctk.CTkLabel(control_frame, text='', anchor='w', justify='left', wraplength=600,
                                      font=ctk.CTkFont(size=12), text_color='#FFD54F')
         self.step_lbl.pack(fill='x', padx=15, pady=(0, 8))
         self._step = None
