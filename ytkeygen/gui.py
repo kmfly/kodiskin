@@ -1720,11 +1720,23 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                 if not win.winfo_exists():
                     return
                 def go():
+                    copied = False
                     try:
-                        win.clipboard_clear()
-                        win.clipboard_append(code)
+                        self.clipboard_clear()
+                        self.clipboard_append(code)
+                        self.update()
+                        copied = True
                     except Exception:
                         pass
+                    try:  # 창이 닫혀도 남도록 윈도우 클립보드에도 직접 넣음
+                        import subprocess
+                        subprocess.run(['clip'], input=code.encode('ascii', 'ignore'), check=True,
+                                       creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+                        copied = True
+                    except Exception:
+                        pass
+                    link_btn.configure(text=('코드 %s 복사됨 · 구글 페이지에 붙여넣기 (Ctrl+V)' % code) if copied
+                                       else ('코드 %s 를 직접 입력하세요' % code))
                     webbrowser.open(url)
                 link_btn.configure(text=url.replace('https://', '') + ' 열기 (코드 자동 복사)', command=go)
                 if not link_btn.winfo_ismapped():
