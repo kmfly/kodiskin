@@ -197,6 +197,8 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         self.resizable(False, False)
         self.generated_data = None
         self.is_running = False
+        self._gen = 0
+        self._muted = False
         self.log_file_path = os.path.join(get_app_dir(), LOG_FILENAME)
         self.last_project_path = os.path.join(get_app_dir(), 'last_project.txt')
         self.settings_path = os.path.join(get_app_dir(), 'settings.json')
@@ -228,8 +230,10 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         except Exception:
             pass
 
-    def log(self, message):
+    def log(self, message, force=False):
         self._write_file_log(message)
+        if self._muted and not force:
+            return
 
         def _append():
             self.log_box.configure(state='normal')
@@ -354,10 +358,13 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                     '(저장된 구글 로그인 정보도 지워집니다. 이미 만든 구글 프로젝트는 지워지지 않습니다.)\n\n'
                     '계속할까요?'):
                 return
-            self._abort_running()
-            self.log('[중단] 진행 중인 작업을 멈추는 중...')
-            self._reset_wait = 0
-            self.after(500, self._reset_after_abort)
+            # 즉시 화면을 처음 상태로 돌리고, 브라우저 종료·로그인 정보 삭제는 뒤에서 처리 (기다리지 않음)
+            self._gen += 1
+            self.is_running = False
+            self._set_busy(False)
+            self._do_reset(delete_now=False)
+            self._muted = True  # 멈추는 중인 이전 작업의 로그가 화면에 섞이지 않게
+            threading.Thread(target=self._abort_and_clean, daemon=True).start()
             return
         if not messagebox.askyesno(
                 '계정 변경 / 다시 시작',
@@ -380,19 +387,29 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         except Exception as e:
             self.debug_only_log('abort error: ' + str(e))
 
-    def _reset_after_abort(self):
-        if self.is_running and self._reset_wait < 40:
-            self._reset_wait += 1
-            if self._reset_wait % 6 == 0:
-                self._abort_running()
-            self.after(500, self._reset_after_abort)
-            return
-        self._do_reset()
-
-    def _do_reset(self):
+    def _abort_and_clean(self):
+        self._abort_running()
+        time.sleep(0.5)
         failed = []
         base = self._profile_base()
-        for suffix in ('_chrome', '_msedge', ''):
+        for _ in range(3):
+            failed = []
+            for suffix in ('_chrome', '_msedge', ''):
+                path = base + suffix
+                if os.path.isdir(path):
+                    shutil.rmtree(path, ignore_errors=True)
+                    if os.path.isdir(path):
+                        failed.append(path)
+            if not failed:
+                break
+            time.sleep(1)
+        if failed:
+            self.after(0, lambda: self.log('   - 일부 로그인 정보를 삭제하지 못했습니다: ' + '; '.join(failed), force=True))
+
+    def _do_reset(self, delete_now=True):
+        failed = []
+        base = self._profile_base()
+        for suffix in (('_chrome', '_msedge', '') if delete_now else ()):
             path = base + suffix
             if os.path.isdir(path):
                 shutil.rmtree(path, ignore_errors=True)
@@ -420,7 +437,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         self.log_box.delete('1.0', 'end')
         self.log_box.configure(state='disabled')
         self._refresh_reuse_checkbox()
-        self.log('[초기화] 처음 상태로 되돌렸습니다. 새 구글 계정을 입력하고 [발급 시작]을 누르세요.')
+        self.log('[초기화] 처음 상태로 되돌렸습니다. 새 구글 계정을 입력하고 [발급 시작]을 누르세요.', force=True)
         if failed:
             self.log('   - 일부 로그인 정보를 삭제하지 못했습니다 (브라우저가 열려 있는지 확인): ' + '; '.join(failed))
         self.email_entry.focus_set()
@@ -538,6 +555,8 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         if self.is_running or not self._read_options():
             return
         self.is_running = True
+        self._gen += 1
+        self._muted = False
         self._set_busy(True)
         self._btn(self.tv_btn, False)
         self.set_progress(0.05)
@@ -1380,6 +1399,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
 
     # ------------------------------------------------------------------ 메인 흐름
     def _run_automation(self, reuse):
+        gen = self._gen
         user_data_dir = self._profile_base()
         context = None
         try:
@@ -1482,8 +1502,9 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
             except Exception:
                 pass
         finally:
-            self.is_running = False
-            self._set_busy(False)
+            if gen == self._gen:  # 중단·초기화된 실행이면 화면 상태를 건드리지 않음
+                self.is_running = False
+                self._set_busy(False)
 
     # ------------------------------------------------------------------ 프로젝트 관리
     def _ensure_token(self):
