@@ -320,19 +320,14 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         self.client_id_entry = self._create_result_row(result_frame, 'Client ID:', 1)
         self.client_secret_entry = self._create_result_row(result_frame, 'Client Secret:', 2)
 
-        self.save_btn = ctk.CTkButton(self, text='api_keys.json으로 저장 (Kodi YouTube 애드온용)',
-                                      font=ctk.CTkFont(size=13, weight='bold'), height=38,
-                                      fg_color='#2E7D32', hover_color='#1B5E20',
-                                      state='disabled', command=self.save_json)
-        self.save_btn.pack(fill='x', padx=20, pady=(0, 6))
-        self.tv_btn = ctk.CTkButton(self, text='TV로 보내기 (쉴드 PlexKM · 같은 Wi-Fi)',
+        self.tv_btn = ctk.CTkButton(self, text='TV로 보내기',
                                     font=ctk.CTkFont(size=13, weight='bold'), height=38,
                                     fg_color='#E5B400', hover_color='#B58F00', text_color='#111111',
                                     state='disabled', command=self.open_tv_send)
         self.tv_btn.pack(fill='x', padx=20, pady=(0, 6))
 
-        ctk.CTkLabel(self, text='TV 화면의 4자리 코드를 입력해 바로 보내거나, 파일로 저장해 쓰세요',
-                     font=ctk.CTkFont(size=12), text_color='#A0A0A0').pack(pady=(0, 15))
+        ctk.CTkLabel(self, text='TV에서 PlexKM 설정 → YouTube → "YouTube API 키 받기"를 실행하면 나오는 4자리 코드를 입력하면 기기로 키가 전송됩니다.',
+                     wraplength=620, justify='center', font=ctk.CTkFont(size=12), text_color='#A0A0A0').pack(pady=(0, 15))
 
     def _create_result_row(self, parent, label_text, row_idx):
         ctk.CTkLabel(parent, text=label_text, width=95, anchor='w',
@@ -385,7 +380,6 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
             entry.configure(state='normal')
             entry.delete(0, 'end')
             entry.configure(state='readonly')
-        self.save_btn.configure(state='disabled')
         self.tv_btn.configure(state='disabled')
         self.progress_bar.set(0)
         self.log_box.configure(state='normal')
@@ -497,7 +491,6 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
             return
         self.is_running = True
         self._set_busy(True)
-        self.save_btn.configure(state='disabled')
         self.tv_btn.configure(state='disabled')
         self.set_progress(0.05)
         reuse = self.reuse_var.get() and bool(self._read_last_project())
@@ -1611,7 +1604,6 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                 entry.delete(0, 'end')
                 entry.insert(0, val)
                 entry.configure(state='readonly')
-            self.save_btn.configure(state='normal')
             self.tv_btn.configure(state='normal')
         self.after(0, _apply)
 
@@ -1632,13 +1624,13 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         self.tv_window = win
         ctk.CTkLabel(win, text='TV 화면에 나온 4자리 코드를 입력하세요',
                      font=ctk.CTkFont(size=15, weight='bold')).pack(pady=(20, 4))
-        ctk.CTkLabel(win, text='쉴드: YouTube 설정 → "PC 키 받기"  (PC와 TV가 같은 Wi-Fi여야 합니다)',
+        ctk.CTkLabel(win, text='TV: PlexKM 설정 → YouTube → "YouTube API 키 받기"  (PC와 TV가 같은 Wi-Fi여야 합니다)',
                      font=ctk.CTkFont(size=11), text_color='#A0A0A0').pack()
         pin_entry = ctk.CTkEntry(win, width=180, height=52, justify='center',
                                  font=ctk.CTkFont(size=28, weight='bold'), placeholder_text='0000')
         pin_entry.pack(pady=(14, 8))
         addr_var = ctk.BooleanVar(value=False)
-        addr_entry = ctk.CTkEntry(win, width=380, placeholder_text='TV 화면의 주소 예: 192.168.0.111:8738')
+        addr_entry = ctk.CTkEntry(win, width=380, placeholder_text='TV 화면의 주소 예: 192.168.0.111')
 
         def toggle_addr():
             if addr_var.get():
@@ -1666,7 +1658,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
             try:
                 found = parse_tv_address(manual) if manual else find_tv(lambda m: (say(m), self.log('[TV] ' + m)))
                 if not found:
-                    say('TV를 찾지 못했습니다. TV에서 "PC 키 받기"가 열려 있는지 확인하고, '
+                    say('TV를 찾지 못했습니다. TV에서 "YouTube API 키 받기"가 열려 있는지 확인하고, '
                         '위의 "TV 주소 직접 입력"에 TV 화면의 주소를 넣어 보세요.', '#FF8A80')
                     return
                 ip, port = found
@@ -1724,17 +1716,6 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         send_btn.configure(command=do_send)
         pin_entry.bind('<Return>', lambda e: do_send())
         pin_entry.focus_set()
-
-    def save_json(self):
-        if not self.generated_data:
-            return
-        file_path = filedialog.asksaveasfilename(
-            initialdir=get_app_dir(), defaultextension='.json', initialfile='api_keys.json',
-            filetypes=[('JSON files', '*.json')], title='Kodi YouTube api_keys.json 저장')
-        if file_path:
-            with open(file_path, 'w', encoding='utf-8') as f:
-                json.dump(self.generated_data, f, indent=4)
-            messagebox.showinfo('저장 완료', '파일 저장 완료:\n' + file_path)
 
 
 if __name__ == '__main__':
