@@ -322,10 +322,10 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         self.client_secret_entry = self._create_result_row(result_frame, 'Client Secret:', 2)
 
         self.tv_btn = ctk.CTkButton(self, text='TV로 보내기',
-                                    font=ctk.CTkFont(size=13, weight='bold'), height=38,
+                                    font=ctk.CTkFont(size=22, weight='bold'), height=64,
                                     fg_color='#E5B400', hover_color='#B58F00', text_color='#111111',
-                                    state='disabled', command=self.open_tv_send)
-        self.tv_btn.pack(fill='x', padx=20, pady=(0, 6))
+                                    text_color_disabled='#6B5A1E', state='disabled', command=self.open_tv_send)
+        self.tv_btn.pack(fill='x', padx=20, pady=(4, 8))
 
         ctk.CTkLabel(self, text='TV에서 PlexKM 설정 → YouTube → "YouTube API 키 받기"를 실행하면 나오는 4자리 코드를 입력하면 기기로 키가 전송됩니다.',
                      wraplength=620, justify='center', font=ctk.CTkFont(size=12), text_color='#A0A0A0').pack(pady=(0, 15))
