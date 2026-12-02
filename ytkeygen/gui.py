@@ -1660,7 +1660,14 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                 for n, pid in enumerate(delete_ids, 1):
                     self.log(f'[프로젝트] 삭제 중: {pid}...')
                     self._pm_status(f'삭제 중... ({n}/{len(delete_ids)})  {pid}', '#FFB74D', pid, '삭제 중...')
-                    self._gcp_call('DELETE', CRM + 'projects/' + pid, token, retries=3)
+                    try:
+                        self._gcp_call('DELETE', CRM + 'projects/' + pid, token, retries=3)
+                    except Exception as de:  # 이미 삭제 요청된 프로젝트는 성공으로 처리
+                        t = str(de)
+                        if not any(k in t for k in ('DELETE_REQUESTED', 'FAILED_PRECONDITION', 'NOT_FOUND',
+                                                    '403', '404', 'not active', 'already')):
+                            raise
+                        self.debug_only_log(f'Delete {pid}: already deleted ({t[:120]})')
                     self._pm_status(f'삭제 중... ({n}/{len(delete_ids)})  {pid} 완료', '#FFB74D', pid, '삭제됨')
                     if pid == last:
                         try:
@@ -1819,10 +1826,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         b_del.pack(side='left')
         b_reuse = ctk.CTkButton(bottom, text='재사용으로 지정', text_color_disabled='#707070', command=do_reuse)
         b_reuse.pack(side='left', padx=8)
-        b_ref = ctk.CTkButton(bottom, text='새로고침', fg_color='#455A64', hover_color='#37474F',
-                              text_color_disabled='#707070', command=do_refresh)
-        b_ref.pack(side='right')
-        buttons[:] = [b_del, b_reuse, b_ref]
+        buttons[:] = [b_del, b_reuse]
         self._pm_ui = {'win': win, 'status': status, 'rows': rows, 'buttons': buttons}
 
     def _update_results(self, api_key, client_id, client_secret):
