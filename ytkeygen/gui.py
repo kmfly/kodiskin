@@ -1191,15 +1191,57 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                     raise RuntimeError('Google Cloud 약관에 동의하지 않은 계정입니다. 같은 계정으로 https://console.cloud.google.com 에 '
                                        '한 번 접속해 약관에 동의한 뒤 다시 실행해 주세요.') from e
                 if 'quota' in low:
-                    raise RuntimeError('프로젝트 개수 한도를 초과했습니다. [프로젝트 관리]에서 안 쓰는 프로젝트를 삭제하거나 "마지막 프로젝트 재사용"을 사용하세요.') from e
+                    return self._project_quota_fallback(token)
                 raise
         else:
             raise RuntimeError('사용 가능한 프로젝트 ID를 찾지 못했습니다 (5회 시도).')
-        self._wait_operation(CRM, op, token)
+        try:
+            self._wait_operation(CRM, op, token)
+        except Exception as e:
+            if 'quota' in str(e).lower():
+                return self._project_quota_fallback(token)
+            raise
         with open(self.last_project_path, 'w', encoding='utf-8') as f:
             f.write(project_id)
         self.log(f'   - 프로젝트 생성 완료: {project_id}')
         return project_id
+
+    def _project_quota_fallback(self, token):
+        """프로젝트 개수 한도 초과: 남아 있는 Kodi 프로젝트를 재사용하거나, 최근 삭제한 것을 복구해서 쓴다.
+        (Google은 삭제한 프로젝트도 30일 동안 한도에 포함한다)"""
+        self.log('   - 구글 계정의 프로젝트 개수 한도에 걸렸습니다 (삭제한 프로젝트도 30일 동안 개수에 포함됩니다)')
+        gone = getattr(self, '_recently_deleted', {})
+        active = [p for p in self._list_projects(token)
+                  if self._is_kodi_project(p) and p.get('projectId') not in gone]
+        if active:
+            pid = active[0]['projectId']
+            self.log(f'   - 새로 만들지 않고 기존 프로젝트를 재사용합니다: {pid}')
+        else:
+            deleted = []
+            page_token = ''
+            while True:
+                url = CRM + 'projects:search?pageSize=500&query=state%3ADELETE_REQUESTED' + \
+                    (f'&pageToken={page_token}' if page_token else '')
+                res = self._gcp_call('GET', url, token, retries=2)
+                deleted += [p for p in res.get('projects', [])
+                            if self._is_kodi_project(p) and p.get('state') == 'DELETE_REQUESTED']
+                page_token = res.get('nextPageToken')
+                if not page_token:
+                    break
+            if not deleted:
+                raise RuntimeError('프로젝트 개수 한도를 초과했습니다. 재사용하거나 복구할 Kodi YouTube 프로젝트가 없습니다. '
+                                   'https://console.cloud.google.com 에서 안 쓰는 다른 프로젝트를 정리하거나 다른 구글 계정을 사용하세요.')
+            deleted.sort(key=lambda p: p.get('createTime', ''), reverse=True)
+            pid = deleted[0]['projectId']
+            self.log(f'   - 최근 삭제한 프로젝트를 복구해서 사용합니다: {pid}...')
+            op = self._gcp_call('POST', CRM + f'projects/{pid}:undelete', token, {})
+            self._wait_operation(CRM, op, token)
+            gone.pop(pid, None)
+            self.log('   - 프로젝트 복구 완료')
+        with open(self.last_project_path, 'w', encoding='utf-8') as f:
+            f.write(pid)
+        self.after(0, self._refresh_reuse_checkbox)
+        return pid
 
     def _get_account_email(self, page):
         """현재 로그인한 Google 계정 이메일 (우측 상단 계정 아이콘의 aria-label 등에서 추출)."""
