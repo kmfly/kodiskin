@@ -908,7 +908,8 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                 or self._first_visible(page.locator('input[type="password"]')) is not None):
             self._set_browser_visible(page, True)
             self._log_once(state, 'pwd', '   - [입력 필요] 브라우저에서 비밀번호/2단계 인증을 완료해 주세요. '
-                                         '(최초 1회, 이후에는 로그인 상태가 유지됩니다)')
+                                         '(최초 1회, 이후에는 로그인 상태가 유지됩니다)\n'
+                                         '   - 이메일을 잘못 넣었다면 [중단하고 처음부터] 를 누르세요.')
             return True
 
         # 4) 그 밖의 로그인 화면(식별 못 한 화면)도 사용자가 볼 수 있게 브라우저를 띄움
