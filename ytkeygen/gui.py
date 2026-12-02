@@ -14,6 +14,7 @@ import time
 import traceback
 import urllib.error
 import urllib.request
+import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 from tkinter import filedialog, messagebox
 import customtkinter as ctk
@@ -1645,7 +1646,26 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                                  font=ctk.CTkFont(size=14, weight='bold'))
         send_btn.pack(pady=(8, 8))
         status.pack(pady=(4, 0), padx=24)
+        link_btn = ctk.CTkButton(win, text='', height=30, fg_color='transparent', hover_color='#2A2A2A',
+                                 text_color='#64B5F6', font=ctk.CTkFont(size=13, underline=True),
+                                 cursor='hand2')
         busy = {'on': False}
+
+        def show_link(url, code):
+            def _a():
+                if not win.winfo_exists():
+                    return
+                def go():
+                    try:
+                        win.clipboard_clear()
+                        win.clipboard_append(code)
+                    except Exception:
+                        pass
+                    webbrowser.open(url)
+                link_btn.configure(text=url.replace('https://', '') + ' 열기 (코드 자동 복사)', command=go)
+                if not link_btn.winfo_ismapped():
+                    link_btn.pack(pady=(2, 0))
+            self.after(0, _a)
 
         def say(text, color='#DDDDDD'):
             def _a():
@@ -1680,8 +1700,11 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                     st = info.get('state', '')
                     if st == 'code' and info.get('code') and shown != info['code']:
                         shown = info['code']
-                        say(f"TV에 뜬 로그인 코드: {shown}\n{info.get('url') or 'google.com/device'} 에서 입력하세요",
-                            '#FFE082')
+                        url = info.get('url') or 'https://www.google.com/device'
+                        if not url.startswith('http'):
+                            url = 'https://' + url
+                        say(f"TV에 뜬 로그인 코드: {shown}\n아래 링크를 눌러 열고 코드를 입력하세요", '#FFE082')
+                        show_link(url, shown)
                     elif st == 'syncing':
                         say(info.get('msg') or '연결됨 · 구독 채널을 가져오는 중', '#A5D6A7')
                     elif st == 'done':
