@@ -1608,6 +1608,70 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
             self.tv_btn.configure(state='normal')
         self.after(0, _apply)
 
+    def auto_approve_device(self, code, email, log):
+        """TV에 뜬 로그인 코드를 로그인된 브라우저로 google.com/device 에서 자동 승인. 성공 시 True."""
+        BTN = re.compile(r'^\s*(다음|계속|허용|고급|Next|Continue|Allow|Advanced|확인|Confirm)\s*$', re.I)
+        GOTO = re.compile(r'(이동|Go to).*(안전하지|unsafe)', re.I)
+        try:
+            with sync_playwright() as p:
+                ctx = self._launch_browser(p, self._profile_base())
+                try:
+                    page = ctx.pages[0]
+                    page.set_default_timeout(15000)
+                    page.goto('https://www.google.com/device', wait_until='domcontentloaded')
+                    box = None
+                    for _ in range(10):
+                        box = self._first_visible(page.locator('input[type="text"], input[name="user_code"], input:not([type])'))
+                        if box:
+                            break
+                        time.sleep(1)
+                    if not box:
+                        log('자동 승인: 코드 입력칸을 찾지 못했습니다')
+                        return False
+                    box.fill(code)
+                    box.press('Enter')
+                    log('자동 승인: 코드를 입력했습니다')
+                    last = ''
+                    for _ in range(30):
+                        time.sleep(1.5)
+                        url = page.url
+                        try:
+                            body = page.inner_text('body', timeout=3000)
+                        except Exception:
+                            body = ''
+                        if re.search(r'(로그인했습니다|You.?ve signed in|Success|성공)', body, re.I):
+                            return True
+                        acct = None
+                        if email:
+                            acct = self._first_visible(page.locator('[data-identifier="%s"], [data-email="%s"]' % (email, email)))
+                        if acct:
+                            acct.click(); log('자동 승인: 계정 선택'); continue
+                        link = self._first_visible(page.get_by_text(GOTO))
+                        if link:
+                            link.click(); log('자동 승인: 확인되지 않은 앱 → 이동'); continue
+                        clicked = False
+                        for b in page.locator('button, [role="button"]').all():
+                            try:
+                                if b.is_visible() and BTN.match((b.inner_text() or '').strip()):
+                                    t = b.inner_text().strip()
+                                    if t != last or True:
+                                        b.click(); log('자동 승인: [%s] 클릭' % t); clicked = True; last = t
+                                        break
+                            except Exception:
+                                pass
+                        if not clicked:
+                            continue
+                    return False
+                finally:
+                    try:
+                        ctx.close()
+                    except Exception:
+                        pass
+        except Exception as e:
+            self.debug_only_log('auto_approve error:\n' + traceback.format_exc())
+            log('자동 승인 실패: ' + str(e)[:100])
+            return False
+
     # ------------------------------------------------------------------ TV로 보내기
     def open_tv_send(self):
         if not self.generated_data:
@@ -1705,6 +1769,13 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                             url = 'https://' + url
                         say(f"TV에 뜬 로그인 코드: {shown}\n아래 링크를 눌러 열고 코드를 입력하세요", '#FFE082')
                         show_link(url, shown)
+                        def _auto(code=shown):
+                            say(f"TV에 뜬 로그인 코드: {code}\n자동으로 승인하는 중... (안 되면 아래 링크를 눌러 직접 입력)", '#FFE082')
+                            ok_a = self.auto_approve_device(code, (self.account_email or ''),
+                                                            lambda m: (self.log('[TV] ' + m)))
+                            if not ok_a:
+                                say(f"자동 승인이 안 됐습니다. 아래 링크를 눌러 코드 {code} 를 입력하세요", '#FFE082')
+                        threading.Thread(target=_auto, daemon=True).start()
                     elif st == 'syncing':
                         say(info.get('msg') or '연결됨 · 구독 채널을 가져오는 중', '#A5D6A7')
                     elif st == 'done':
