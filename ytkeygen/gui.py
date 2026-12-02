@@ -686,7 +686,9 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         while time.time() < end:
             time.sleep(8)
             try:
-                return fn()
+                r = fn()
+                self._set_browser_visible(page, False)
+                return r
             except ApiError as e:
                 if not self._is_terms_error(e):
                     raise
@@ -902,12 +904,14 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         try:
             cdp = page.context.new_cdp_session(page)
             wid = cdp.send('Browser.getWindowForTarget')['windowId']
-            cdp.send('Browser.setWindowBounds', {'windowId': wid, 'bounds': {'windowState': 'normal'}})
-            bounds = ({'left': 80, 'top': 40, 'width': 1220, 'height': 860} if visible
-                      else {'left': -32000, 'top': -32000})
-            cdp.send('Browser.setWindowBounds', {'windowId': wid, 'bounds': bounds})
             if visible:
+                cdp.send('Browser.setWindowBounds', {'windowId': wid, 'bounds': {'windowState': 'normal'}})
+                cdp.send('Browser.setWindowBounds', {'windowId': wid, 'bounds': {'left': 80, 'top': 40,
+                                                                                  'width': 1220, 'height': 860}})
                 page.bring_to_front()
+            else:
+                # 입력이 끝나면 최소화 (화면 밖 이동은 Windows에서 화면 안으로 되돌려지는 경우가 있음)
+                cdp.send('Browser.setWindowBounds', {'windowId': wid, 'bounds': {'windowState': 'minimized'}})
             self._browser_visible = visible
             self.debug_only_log(f'Browser visible={visible}')
         except Exception as e:
@@ -1478,6 +1482,9 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
 
                 self.set_progress(0.75)
                 self.log('6/6. OAuth 동의 화면 구성 → 프로덕션 게시 → TV 클라이언트 생성 중...')
+                if self.hide_browser:  # 사용자 입력이 필요 없는 단계: 확실히 최소화
+                    self._browser_visible = True
+                    self._set_browser_visible(page, False)
                 client_id = client_secret = None
                 for attempt in range(1, 3):
                     try:
