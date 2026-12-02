@@ -326,8 +326,6 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                      font=ctk.CTkFont(size=18, weight='bold')).pack(anchor='w')
         ctk.CTkLabel(header_frame, text='Google Cloud API 설정 + OAuth 프로덕션 게시 자동화',
                      font=ctk.CTkFont(size=12), text_color='#A0A0A0').pack(anchor='w', pady=(2, 0))
-        ctk.CTkLabel(header_frame, text='Created by KM', font=ctk.CTkFont(size=11), width=120, anchor='e',
-                     text_color='#7FA7D9').place(relx=1.0, y=16, anchor='e')
 
         option_frame = ctk.CTkFrame(self)
         option_frame.pack(fill='x', padx=20, pady=(4, 0))
