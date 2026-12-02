@@ -243,8 +243,8 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         except Exception:
             pass
 
-    STEP_ETA = (('동의 화면', '보통 1~2분'), ('Branding', '보통 1~3분'), ('프로덕션', '보통 1분 안팎'),
-                ('TV 클라이언트', '보통 1분 안팎'), ('활성화', '보통 30초~1분'), ('프로젝트 생성', '보통 20~40초'),
+    STEP_ETA = (('동의 화면 생성', '보통 15초 안팎'), ('Branding', '보통 1분 안팎'), ('마무리', '보통 30초 안팎'),
+                ('6/6', '보통 2~3분'), ('활성화', '보통 10~30초'), ('프로젝트 생성', '보통 10~20초'),
                 ('인증', '로그인 포함 1~2분'), ('브라우저 실행', '보통 몇 초'))
 
     @staticmethod
@@ -1286,7 +1286,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         self._click_button(page, exact('Create'), 'Create (consent)')
 
         # Create는 처음부터 하단에 항상 보이므로, 실제로 생성되었는지 확인 (생성에 30초 이상 걸릴 수 있음)
-        self.log('   - 동의 화면 생성 중 (최대 1~2분 소요)...')
+        self.log('   - 동의 화면 생성 중 (보통 15초 안팎)...')
         end = time.time() + 120
         while time.time() < end:
             try:
@@ -1306,7 +1306,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         URL은 settings.json의 homepage_url / privacy_url로 바꿀 수 있음."""
         home = self.settings.get('homepage_url') or 'https://kodi.tv'
         privacy = self.settings.get('privacy_url') or 'https://kodi.tv/privacy-policy'
-        self.log('   - Branding 필수 항목(홈페이지/개인정보처리방침 URL) 입력 중 (최대 2~3분 소요)...')
+        self.log('   - Branding 필수 항목(홈페이지/개인정보처리방침 URL) 입력 중 (보통 1분 안팎)...')
         page.goto(f'https://console.cloud.google.com/auth/branding?project={project_id}&hl=en')
         time.sleep(4)
         self._dismiss_banners(page)
@@ -1542,7 +1542,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                 self.log('   - API Key 생성 완료: ' + api_key[:12] + '...')
 
                 self.set_progress(0.75)
-                self.log('6/6. OAuth 동의 화면 구성 → 프로덕션 게시 → TV 클라이언트 생성 중...')
+                self.log('6/6. OAuth 동의 화면 구성 → 프로덕션 게시 → TV 클라이언트 생성 중 (전체 2~3분)...')
                 if self.hide_browser:  # 사용자 입력이 필요 없는 단계: 확실히 최소화
                     self._browser_visible = True
                     self._set_browser_visible(page, False)
@@ -1554,6 +1554,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                         self.set_progress(0.82)
                         self._publish(page, project_id)
                         self.set_progress(0.88)
+                        self.log('   - 마무리 중: TV용 클라이언트를 만들고 키를 받는 중입니다. 잠시 기다려 주세요 (보통 30초 안팎)...')
                         self._create_client(page, project_id)
                         client_id, client_secret = self._wait_credentials(page, 60)
                         if client_id:
@@ -1576,6 +1577,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                     raise RuntimeError('Client ID/Secret을 가져오지 못했습니다. Secret은 생성 직후 창에서만 보이므로 '
                                        '클라이언트를 새로 만든 뒤 다시 시도해 주세요.')
                 self.debug_only_log(f'Client ID captured: {client_id}')
+                self.log('   - TV용 클라이언트 생성 완료')
 
                 context.close()
                 context = None
