@@ -6,7 +6,7 @@ PlexKM 화면의 QR 주소로 보내면 TV에 바로 저장됩니다. 구글 클
 
 - 비용: 무료 (결제 정보 필요 없음)
 - 필요한 것: Windows PC, Chrome 또는 Edge, 구글 계정
-- 최신 버전 받기: [Releases](https://github.com/kmfly/kodiskin/releases) 에서 `Kodi_YouTube_KeyGen.exe`
+- 최신 버전 받기: [Kodi_YouTube_KeyGen.exe 바로 받기](https://github.com/kmfly/kodiskin/releases/download/ytkeygen-v0.1/Kodi_YouTube_KeyGen.exe) (또는 [릴리즈 페이지](https://github.com/kmfly/kodiskin/releases/tag/ytkeygen-v0.1))
 
 ## 1. 키 만들기 (PC)
 
