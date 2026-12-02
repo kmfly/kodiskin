@@ -151,10 +151,11 @@ def parse_tv_address(text):
     return m.group(1), int(m.group(2) or TV_HTTP_PORTS[0])
 
 
-def send_to_tv(ip, port, pin, keys):
+def send_to_tv(ip, port, pin, keys, email=''):
     """POST /pkm-pin -> (ok, message, http_code)."""
     body = {'pin': pin, 'api_key': keys.get('api_key', ''),
-            'client_id': keys.get('client_id', ''), 'client_secret': keys.get('client_secret', '')}
+            'client_id': keys.get('client_id', ''), 'client_secret': keys.get('client_secret', ''),
+            'email': email or ''}
     code, info = _tv_http(ip, port, '/pkm-pin', body, timeout=30)
     if code == 0:
         return False, '연결하지 못했습니다: ' + str(info.get('msg', ''))[:120], 0
@@ -206,7 +207,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
     def __init__(self):
         super().__init__()
         self.title(f'{APP_NAME} v{APP_VERSION} - Created by KM')
-        self.geometry('680x860')
+        self.geometry('680x880')
         self.resizable(False, False)
         self.generated_data = None
         self.is_running = False
@@ -372,7 +373,11 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
             control_frame,
             text=f'마지막 프로젝트 재사용 ({last})' if last else '마지막 프로젝트 재사용 (없음)',
             variable=self.reuse_var, state='normal' if last else 'disabled')
-        self.reuse_chk.pack(anchor='w', padx=15, pady=(0, 8))
+        self.reuse_chk.pack(anchor='w', padx=15, pady=(0, 0))
+        ctk.CTkLabel(control_frame, text='체크하면 새 프로젝트를 만들지 않고 이 프로젝트로 키를 다시 받습니다 '
+                                         '(프로젝트가 계속 늘어나지 않게)',
+                     font=ctk.CTkFont(size=11), text_color='#909090', anchor='w', justify='left',
+                     wraplength=600).pack(anchor='w', padx=(43, 15), pady=(0, 8))
 
         self.progress_bar = ctk.CTkProgressBar(control_frame, height=10)
         self.progress_bar.pack(fill='x', padx=15, pady=(0, 4))
@@ -1964,7 +1969,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                 ip, port = found
                 self.log(f'[TV] PlexKM 발견: {ip}:{port}')
                 say(f'TV({ip})로 보내는 중...')
-                ok, msg, code = send_to_tv(ip, port, pin, keys)
+                ok, msg, code = send_to_tv(ip, port, pin, keys, self.account_email or '')
                 self.log(f'[TV] 전송 결과: {msg}')
                 if not ok:
                     say(msg, '#FF8A80')
