@@ -30,8 +30,15 @@ check() {
         if gh release list --repo "$GH_REPO" --limit 1 >/dev/null 2>&1; then echo "  [O] gh 로 $GH_REPO Releases 접근 가능"
         else echo "  [X] gh 로 $GH_REPO 에 접근 못함 (gh auth status 확인)"; ok=0; fi
     fi
-    if $G push --dry-run origin HEAD:master >/dev/null 2>&1; then echo "  [O] kodiskin push 권한"
-    else echo "  [X] kodiskin push 실패 (dry-run)"; ok=0; fi
+    # 최신을 받은 뒤, 새 가지 이름으로 시험 push(--dry-run)해 권한만 확인한다 (뒤처짐과 구분)
+    if $G fetch -q origin master 2>/tmp/pkm_push_check.log \
+       && $G push --dry-run origin refs/remotes/origin/master:refs/heads/pkm-push-check >>/tmp/pkm_push_check.log 2>&1; then
+        echo "  [O] kodiskin push 권한"
+    else
+        echo "  [X] kodiskin push 실패 (dry-run). 오류:"
+        sed -E 's#(://)[^@/]+@#\1***@#g' /tmp/pkm_push_check.log | tail -n 5 | sed 's/^/      /'
+        ok=0
+    fi
     [ -f "$MASTER" ] && echo "  [O] 마스터 DB $(wc -c < "$MASTER") bytes" || { echo "  [X] 마스터 DB 없음"; ok=0; }
     [ "$ok" = 1 ] && echo "준비 완료" || echo "준비 안 됨 - 위 [X] 를 먼저 해결해야 합니다"
     [ "$ok" = 1 ]
