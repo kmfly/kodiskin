@@ -26,7 +26,7 @@
         <license>MIT</license>
     </extension>
 </addon>
-<addon id="service.pkm.ratings" name="PKM Ratings Service" version="0.1.142" provider-name="PKM">
+<addon id="service.pkm.ratings" name="PKM Ratings Service" version="0.1.143" provider-name="PKM">
     <requires>
         <import addon="xbmc.python" version="3.0.0" />
     </requires>
