@@ -1,11 +1,12 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-05T07:51:08Z",
+  "updated_at": "2026-12-05T08:03:12Z",
   "actor": {
-    "version": "2026-12-05T07:51:08Z",
+    "version": "2026-12-05T08:03:12Z",
     "filename": "actor_ko_master.db",
     "size": 30552064,
     "sha256": "9ce68aa1b926487ee66f8c7f57df4848c5d697e81fe695fc21aa1a60e4dff7e5",
-    "url": "https://raw.githubusercontent.com/kmfly/kodiskin/master/Plexkm.KM/actor/actor_ko_master.db"
+    "url": "https://github.com/kmfly/PKM-Ratings/releases/download/actor-master-9ce68aa1b926/actor_ko_master.db",
+    "actors": 20972
   }
 }
