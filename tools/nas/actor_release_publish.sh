@@ -1,5 +1,5 @@
 #!/bin/sh
-# PKM 배우 DB 게시 - GitHub Releases 방식 (R602)
+# PKM 배우 DB 게시 - GitHub Releases 방식 (R602, R608 이름 검사 추가)
 #   DB 파일은 kmfly/PKM-Ratings 의 Release 자산으로 올리고,
 #   kodiskin 에는 manifest.json 만 커밋한다 (저장소가 매번 30MB씩 커지지 않게).
 #   사용자 애드온(service.pkm.actor)은 manifest 의 url 에서 받으므로 그대로 동작한다.
@@ -67,6 +67,17 @@ trap 'rmdir "$LOCK" 2>/dev/null || true' EXIT INT TERM
 
 echo "[1/6] 마스터 검증 + 배포본 생성"
 python3 "$BUILD"
+# R608: 배포본의 한글 이름 검사·보정 (기계번역 오류, 이니셜, 띄어쓰기, 약한 연결).
+#   수동 수정표(actor_name_overrides.json)를 먼저 적용하고, 새로 들어온 배우는
+#   같은 규칙으로 고친다. 고칠 수 없는 이름은 보고서에 남긴다. 실패하면 게시하지 않는다.
+NAMEFIX="$BASE/scripts/actor_name_fix.py"
+if [ -f "$NAMEFIX" ]; then
+    mkdir -p "$BASE/name_reports"
+    python3 "$NAMEFIX" "$DIST_DB" --overrides "$BASE/scripts/actor_name_overrides.json" \
+        --state "$BASE/name_reports/state.json" \
+        --report "$BASE/name_reports/actor_name_report_$(date +%Y%m%d_%H%M%S).txt"
+    ls -1t "$BASE/name_reports"/actor_name_report_*.txt 2>/dev/null | tail -n +31 | xargs -r rm -f
+fi
 SHA="$(sha256sum "$DIST_DB" | awk '{print $1}')"
 SIZE="$(wc -c < "$DIST_DB" | tr -d ' ')"
 SHORT="$(echo "$SHA" | cut -c1-12)"
