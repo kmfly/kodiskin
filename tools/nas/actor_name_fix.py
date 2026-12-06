@@ -40,7 +40,7 @@ import sqlite3
 import sys
 import unicodedata
 
-VERSION = "R608.1"
+VERSION = "R619"
 
 HANGUL = re.compile(u"[가-힣]")
 LATIN = re.compile(r"[A-Za-z]")
@@ -319,7 +319,7 @@ def main():
     sus_new, sus_old = [], []
     for r in rows:
         tid = str(r["tmdb_id"])
-        if tid in dead:
+        if tid in dead or tid in ov:  # in the overrides = a person already checked it
             continue
         rr = dict(r)
         rr["korean_name"] = fixed.get(tid, r["korean_name"])
