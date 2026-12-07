@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<addons>
+<addon id="script.pkm.setup" name="PlexKM 설치 도우미" version="0.1.62" provider-name="KM">
+    <requires>
+        <import addon="xbmc.python" version="3.0.0" />
+    </requires>
+    <extension point="xbmc.python.script" library="default.py">
+        <provides>executable</provides>
+    </extension>
+    <extension point="xbmc.service" library="service.py" start="startup" />
+    <extension point="xbmc.addon.metadata">
+        <summary lang="ko_KR">PlexKM 설치 도우미</summary>
+        <description lang="ko_KR">PlexKM 플러그인과 스킨 설치, OTT 선택, 선택 키 입력, Plex 연결, 취향 선택, 스킨 전환까지 한 번에 안내합니다.</description>
+        <platform>all</platform>
+        <assets>
+            <icon>resources/icon.png</icon>
+            <fanart>resources/fanart.jpg</fanart>
+            <screenshot>resources/screenshot-01.jpg</screenshot>
+            <screenshot>resources/screenshot-02.jpg</screenshot>
+            <screenshot>resources/screenshot-03.jpg</screenshot>
+        </assets>
+    </extension>
+</addon>
+<addon id="repository.km" name="KM 저장소" version="1.0.5" provider-name="KM">
+	<requires>
+		<import addon="xbmc.addon" version="12.0.0" />
+	</requires>
+	<extension name="KM 저장소" point="xbmc.addon.repository">
+		<dir>
+			<info compressed="false">https://github.com/kmfly/kodiskin/raw/master/Estuary.KM/addon_list.xml</info>
+			<checksum>https://github.com/kmfly/kodiskin/raw/master/Estuary.KM/addon_list.xml.md5</checksum>
+			<datadir zip="true">https://github.com/kmfly/kodiskin/raw/master/Estuary.KM/zip</datadir>
+		</dir>
+		<dir>
+			<info compressed="false">https://github.com/kmfly/kodiskin/raw/master/Destiny.KM/addon_list.xml</info>
+			<checksum>https://github.com/kmfly/kodiskin/raw/master/Destiny.KM/addon_list.xml.md5</checksum>
+			<datadir zip="true">https://github.com/kmfly/kodiskin/raw/master/Destiny.KM/zip</datadir>
+		</dir>
+		<dir>
+			<info compressed="false">https://github.com/kmfly/kodiskin/raw/master/Plexkm.KM/main/addon_list.xml</info>
+			<checksum>https://github.com/kmfly/kodiskin/raw/master/Plexkm.KM/main/addon_list.xml.md5</checksum>
+			<datadir zip="true">https://github.com/kmfly/kodiskin/raw/master/Plexkm.KM/zip</datadir>
+		</dir>
+	</extension>
+	<extension point="xbmc.addon.metadata">
+		<summary lang="ko_KR">KM 저장소</summary>
+		<description lang="ko_KR">Estuary.KM, Destiny.KM 스킨 제작자 KM의 저장소입니다. PlexKM은 프로그램 애드온의 PlexKM 설치 도우미로 설치하세요.</description>
+		<platform>all</platform>
+		<assets>
+			<icon>icon.png</icon>
+		</assets>
+	</extension>
+</addon>
+</addons>
