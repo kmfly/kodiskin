@@ -197,7 +197,7 @@
         <license>MIT</license>
     </extension>
 </addon>
-<addon id="script.pkm.setup" name="PlexKM 설치 도우미" version="0.1.61" provider-name="KM">
+<addon id="script.pkm.setup" name="PlexKM 설치 도우미" version="0.1.62" provider-name="KM">
     <requires>
         <import addon="xbmc.python" version="3.0.0" />
     </requires>
@@ -218,7 +218,7 @@
         </assets>
     </extension>
 </addon>
-<addon id="repository.km" name="KM 저장소" version="1.0.4" provider-name="KM">
+<addon id="repository.km" name="KM 저장소" version="1.0.5" provider-name="KM">
 	<requires>
 		<import addon="xbmc.addon" version="12.0.0" />
 	</requires>
@@ -234,14 +234,14 @@
 			<datadir zip="true">https://github.com/kmfly/kodiskin/raw/master/Destiny.KM/zip</datadir>
 		</dir>
 		<dir>
-			<info compressed="false">https://github.com/kmfly/kodiskin/raw/master/Plexkm.KM/addon_list.xml</info>
-			<checksum>https://github.com/kmfly/kodiskin/raw/master/Plexkm.KM/addon_list.xml.md5</checksum>
+			<info compressed="false">https://github.com/kmfly/kodiskin/raw/master/Plexkm.KM/main/addon_list.xml</info>
+			<checksum>https://github.com/kmfly/kodiskin/raw/master/Plexkm.KM/main/addon_list.xml.md5</checksum>
 			<datadir zip="true">https://github.com/kmfly/kodiskin/raw/master/Plexkm.KM/zip</datadir>
 		</dir>
 	</extension>
 	<extension point="xbmc.addon.metadata">
 		<summary lang="ko_KR">KM 저장소</summary>
-		<description lang="ko_KR">Estuary.KM, Destiny.KM 스킨 제작자 KM의 저장소입니다. PlexKM 스킨과 애드온도 제공합니다.</description>
+		<description lang="ko_KR">Estuary.KM, Destiny.KM 스킨 제작자 KM의 저장소입니다. PlexKM은 프로그램 애드온의 PlexKM 설치 도우미로 설치하세요.</description>
 		<platform>all</platform>
 		<assets>
 			<icon>icon.png</icon>
@@ -259,5 +259,25 @@
     <platform>all</platform>
     <license>GPL-2.0-or-later</license>
   </extension>
+</addon>
+<addon id="repository.km.pkm" name="PlexKM 구성 저장소" version="1.0.0" provider-name="KM">
+	<requires>
+		<import addon="xbmc.addon" version="12.0.0" />
+	</requires>
+	<extension name="PlexKM 구성 저장소" point="xbmc.addon.repository">
+		<dir>
+			<info compressed="false">https://github.com/kmfly/kodiskin/raw/master/Plexkm.KM/addon_list.xml</info>
+			<checksum>https://github.com/kmfly/kodiskin/raw/master/Plexkm.KM/addon_list.xml.md5</checksum>
+			<datadir zip="true">https://github.com/kmfly/kodiskin/raw/master/Plexkm.KM/zip</datadir>
+		</dir>
+	</extension>
+	<extension point="xbmc.addon.metadata">
+		<summary lang="ko_KR">PlexKM 구성 저장소</summary>
+		<description lang="ko_KR">PlexKM 스킨·플러그인·서비스를 받는 저장소입니다. PlexKM 설치 도우미가 설치하며, 직접 설치할 필요는 없습니다.</description>
+		<platform>all</platform>
+		<assets>
+			<icon>icon.png</icon>
+		</assets>
+	</extension>
 </addon>
 </addons>
