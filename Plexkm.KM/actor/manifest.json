@@ -1,12 +1,12 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-07T20:06:16Z",
+  "updated_at": "2026-12-08T20:09:24Z",
   "actor": {
-    "version": "2026-12-07T20:06:16Z",
+    "version": "2026-12-08T20:09:24Z",
     "filename": "actor_ko_master.db",
-    "size": 31711232,
-    "sha256": "436370f9a96eac2b45188558c10d9a59dbe5b611c984da288ed447a059266e27",
-    "url": "https://github.com/kmfly/PKM-Ratings/releases/download/actor-master-436370f9a96e/actor_ko_master.db",
-    "actors": 21556
+    "size": 32145408,
+    "sha256": "479372b647f341af23b2eef2f68a962c9ed8fe27fa7ff72b64294fc1ece8b5b2",
+    "url": "https://github.com/kmfly/PKM-Ratings/releases/download/actor-master-479372b647f3/actor_ko_master.db",
+    "actors": 21791
   }
 }
