@@ -778,10 +778,12 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                 # 화면 밖/뒤에 있어도 렌더링·타이머가 느려지지 않도록
                 '--disable-background-timer-throttling',
                 '--disable-backgrounding-occluded-windows',
-                '--disable-renderer-backgrounding']
+                '--disable-renderer-backgrounding',
+                '--no-first-run', '--no-default-browser-check']
         if self.hide_browser:
             args.append('--window-position=-32000,-32000')  # 화면 밖에 띄움 (headless는 Google이 차단)
         for ch in ['chrome', 'msedge']:
+            self._prep_profile(user_data_dir + '_' + ch)
             try:
                 self.log(f'   - 브라우저 실행 시도: {ch}...')
                 ctx = p.chromium.launch_persistent_context(
@@ -795,6 +797,25 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
             except Exception as e:
                 self.debug_only_log(f'Browser launch failed ({ch}): {e}')
         raise RuntimeError('Chrome 또는 Edge 브라우저를 찾을 수 없습니다. 둘 중 하나를 설치해 주세요.')
+
+    def _prep_profile(self, profile_dir):
+        """R709: 'Chrome에 로그인하시겠습니까?' 말풍선은 브라우저 화면이라 자동으로 누를 수 없음.
+        이 프로그램 전용 프로필에서는 브라우저 로그인 자체를 꺼서 아예 안 뜨게 함 (구글 웹 로그인은 그대로 됨)."""
+        try:
+            path = os.path.join(profile_dir, 'Default', 'Preferences')
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            prefs = {}
+            if os.path.exists(path):
+                with open(path, 'r', encoding='utf-8') as f:
+                    prefs = json.load(f)
+            signin = prefs.setdefault('signin', {})
+            signin['allowed'] = False
+            signin['allowed_on_next_startup'] = False
+            prefs.setdefault('browser', {})['has_seen_welcome_page'] = True
+            with open(path, 'w', encoding='utf-8') as f:
+                json.dump(prefs, f)
+        except Exception as e:
+            self.debug_only_log(f'Profile prefs skipped ({profile_dir}): {e}')
 
     @staticmethod
     def _first_visible(locator):
