@@ -345,7 +345,9 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         self.email_entry.bind('<FocusOut>', lambda e: self._complete_email())
         self.hide_var = ctk.BooleanVar(value=self.settings.get('hide_browser', True))
         ctk.CTkCheckBox(option_frame, text='브라우저 숨기기 (로그인이 필요할 때만 표시)',
-                        variable=self.hide_var).grid(row=2, column=1, padx=(5, 12), pady=(2, 10), sticky='w')
+                        variable=self.hide_var).grid(row=2, column=1, padx=(5, 12), pady=(2, 2), sticky='w')
+        ctk.CTkLabel(option_frame, text='※ 브라우저가 열리면 비밀번호만 입력하고 가만히 기다리세요. 나머지는 자동입니다.',
+                     font=ctk.CTkFont(size=12, weight='bold'), text_color='#FFB74D').grid(row=3, column=0, columnspan=2, padx=12, pady=(0, 10), sticky='w')
 
         control_frame = ctk.CTkFrame(self)
         control_frame.pack(fill='x', padx=20, pady=10)
@@ -652,6 +654,8 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         self.set_progress(0.05)
         self.log('[안내] 2026-12-15부터 Google Cloud 콘솔은 구글 계정에 2단계 인증이 켜져 있어야 열립니다. '
                  '안 켜져 있으면 https://myaccount.google.com/signinoptions/two-step-verification 에서 먼저 켜 주세요.', force=True)
+        self.log('[주의] 브라우저가 열리면 구글 비밀번호(와 2단계 인증)만 입력하고 가만히 기다려 주세요. '
+                 '나머지는 모두 자동으로 진행됩니다. 중간에 브라우저 화면을 누르거나 창을 닫으면 자동 진행이 멈출 수 있습니다.', force=True)
         reuse = self.reuse_var.get() and bool(self._read_last_project())
         threading.Thread(target=self._run_automation, args=(reuse,), daemon=True).start()
 
@@ -1062,7 +1066,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         if (any(k in url for k in ('challenge', '/pwd', 'signin/v2', 'ServiceLogin', 'speedbump', 'rejected'))
                 or self._first_visible(page.locator('input[type="password"]')) is not None):
             self._set_browser_visible(page, True)
-            self._log_once(state, 'pwd', '   - [입력 필요] 브라우저에서 비밀번호/2단계 인증을 완료해 주세요. '
+            self._log_once(state, 'pwd', '   - [입력 필요] 브라우저에서 비밀번호(와 2단계 인증)만 입력해 주세요. 그다음은 자동으로 진행되니 브라우저를 누르거나 닫지 말고 기다려 주세요. '
                                          '(최초 1회, 이후에는 로그인 상태가 유지됩니다)\n'
                                          '   - 이메일을 잘못 넣었다면 [중단하고 처음부터] 를 누르세요.')
             return True
