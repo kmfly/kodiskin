@@ -200,7 +200,7 @@ class ApiError(RuntimeError):
 
 
 APP_NAME = 'Kodi Youtube 애드온용 API 키 자동생성기'
-APP_VERSION = '0.6'
+APP_VERSION = '0.7'
 LOG_FILENAME = 'kodiyoutube_debug.log'
 
 
@@ -347,11 +347,8 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         self.hide_var = ctk.BooleanVar(value=self.settings.get('hide_browser', True))
         ctk.CTkCheckBox(option_frame, text='브라우저 숨기기 (로그인이 필요할 때만 표시)',
                         variable=self.hide_var).grid(row=2, column=1, padx=(5, 12), pady=(4, 4), sticky='w')
-        ctk.CTkLabel(option_frame, text='※ 2단계 인증(로그인 때 휴대폰으로 한 번 더 확인)이 꺼져 있으면 아래 버튼으로 먼저 켜 주세요.\n※ 브라우저가 열리면 비밀번호 입력 + 휴대폰 알림 [예]만 하고 가만히 기다리세요.',
-                     justify='left', anchor='w', font=ctk.CTkFont(size=12, weight='bold'), text_color='#FFB74D').grid(row=3, column=0, columnspan=2, padx=14, pady=(12, 8), sticky='w')
-        # R722: 2단계 인증 켜는 페이지를 바로 여는 버튼 (사용자: '켜 달라는데 어쩌라는 건지' 모름)
-        ctk.CTkButton(option_frame, text='2단계 인증 켜기 (구글 계정 페이지 열기)', height=28, fg_color='#8A5A00', hover_color='#6B4600',
-                      command=lambda: webbrowser.open(TWO_SV_URL)).grid(row=4, column=0, columnspan=2, padx=14, pady=(0, 14), sticky='w')
+        ctk.CTkLabel(option_frame, text='※ 브라우저가 열리면 구글 비밀번호를 입력하고, 2단계 인증 설정 화면이 나오면 완료해 주세요.\n※ 로그인 확인(휴대폰 알림 [예] 또는 인증 앱 6자리 코드) 뒤에는 모두 자동입니다. 가만히 기다리세요.',
+                     justify='left', anchor='w', font=ctk.CTkFont(size=12, weight='bold'), text_color='#FFB74D').grid(row=3, column=0, columnspan=2, padx=14, pady=(12, 14), sticky='w')
 
         control_frame = ctk.CTkFrame(self)
         control_frame.pack(fill='x', padx=20, pady=10)
@@ -649,22 +646,6 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
             if not self.is_running:
                 self._btn(self.start_btn, True, '#1F6AA5', '#144870', text='발급 시작')
             return
-        # R719 (사용자 결정): 2단계 인증을 켠 계정으로만 진행 (2026-12-15부터 Google Cloud 콘솔 필수)
-        if not self.settings.get('two_sv_ok') and not messagebox.askyesno(
-                '2단계 인증 확인',
-                '2026-12-15부터 Google Cloud 콘솔은 구글 계정에 2단계 인증이 켜져 있어야 열립니다.\n\n'
-                '이 구글 계정에 2단계 인증이 켜져 있나요?\n\n'
-                '[예] 바로 시작합니다\n'
-                '[아니요] 2단계 인증을 켜는 페이지를 엽니다. 켠 뒤 [발급 시작]을 다시 누르세요.'):
-            self.log('[안내] 2단계 인증을 켠 뒤 [발급 시작]을 다시 눌러 주세요: ' + TWO_SV_URL, force=True)
-            try:
-                webbrowser.open(TWO_SV_URL)
-            except Exception:
-                pass
-            self._btn(self.start_btn, True, '#1F6AA5', '#144870', text='발급 시작')
-            return
-        self.settings['two_sv_ok'] = True
-        self._save_settings()
         self._2sv_done = False
         self.is_running = True
         self._gen += 1
@@ -673,7 +654,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         self._set_busy(True)
         self._btn(self.tv_btn, False)
         self.set_progress(0.05)
-        self.log('[주의] 브라우저가 열리면 구글 비밀번호만 입력하고(2단계 인증이 켜져 있으면 휴대폰 알림에서 [예]) 가만히 기다려 주세요. '
+        self.log('[주의] 브라우저가 열리면 구글 비밀번호만 입력하고(휴대폰 알림 [예] 또는 인증 앱 6자리 코드) 가만히 기다려 주세요. '
                  '나머지는 모두 자동으로 진행됩니다. 중간에 브라우저 화면을 누르거나 창을 닫으면 자동 진행이 멈출 수 있습니다.', force=True)
         reuse = self.reuse_var.get() and bool(self._read_last_project())
         threading.Thread(target=self._run_automation, args=(reuse,), daemon=True).start()
@@ -970,20 +951,43 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         except Exception:
             pass
 
-    def _require_2sv(self, page):
+    def _require_2sv(self, page, check_first=False):
         """R719: Google Cloud가 2단계 인증을 요구하면 같은 브라우저 새 탭에 설정 페이지를 열고,
-        사용자가 켤 때까지 기다린 뒤(최대 15분) 콘솔을 새로고침해서 이어서 진행한다."""
-        self.log('   - [입력 필요] 이 구글 계정은 2단계 인증이 꺼져 있습니다. 브라우저 새 탭에서 2단계 인증을 켜 주세요. '
-                 '켜면 자동으로 이어서 진행합니다 (최대 15분 대기).', force=True)
-        self._set_browser_visible(page, True)
+        사용자가 켤 때까지 기다린 뒤(최대 15분) 콘솔을 새로고침해서 이어서 진행한다.
+        R724: 로그인 직후에도 호출(check_first) - 이미 켜져 있으면 조용히 넘어감."""
+        on_re = re.compile(r'Turn off 2-Step Verification|2단계 인증 사용 중지|2-Step Verification is on|2단계 인증 사용 중', re.I)
+        if getattr(self, '_2sv_done', False):
+            return
         tab = None
         try:
             tab = page.context.new_page()
             tab.goto(TWO_SV_URL)
-            tab.bring_to_front()
         except Exception as e:
             self.debug_only_log(f'2SV tab open failed: {e}')
-        on_re = re.compile(r'Turn off 2-Step Verification|2단계 인증 사용 중지|2-Step Verification is on|2단계 인증 사용 중', re.I)
+        if check_first and tab is not None:
+            self.log('   - 2단계 인증 확인 중...')
+            for _ in range(4):
+                time.sleep(1.5)
+                try:
+                    if on_re.search(tab.evaluate('() => document.body.innerText') or ''):
+                        self._2sv_done = True
+                        self.log('   - 2단계 인증 사용 중 확인')
+                        try:
+                            tab.close()
+                            page.bring_to_front()
+                        except Exception:
+                            pass
+                        return
+                except Exception:
+                    pass
+        self.log('   - [입력 필요] 브라우저에서 2단계 인증 설정을 완료해 주세요 (비밀번호를 다시 물으면 입력). '
+                 '완료되면 자동으로 이어서 진행합니다 (최대 15분 대기).', force=True)
+        self._set_browser_visible(page, True)
+        try:
+            if tab is not None:
+                tab.bring_to_front()
+        except Exception:
+            pass
         deadline = time.time() + 15 * 60
         done = False
         while time.time() < deadline:
@@ -1001,7 +1005,6 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         if not done:
             raise RuntimeError('2단계 인증이 켜지지 않아 중단했습니다. 켠 뒤 [발급 시작]을 다시 눌러 주세요.')
         self._2sv_done = True
-        self.settings['two_sv_ok'] = True
         self.log('   - 2단계 인증 확인. 이어서 진행합니다.', force=True)
         try:
             if tab is not None and not tab.is_closed():
@@ -1162,7 +1165,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         if (any(k in url for k in ('challenge', '/pwd', 'signin/v2', 'ServiceLogin', 'speedbump', 'rejected'))
                 or self._first_visible(page.locator('input[type="password"]')) is not None):
             self._set_browser_visible(page, True)
-            self._log_once(state, 'pwd', '   - [입력 필요] 브라우저에서 비밀번호만 입력해 주세요. 2단계 인증이 켜진 계정은 휴대폰에 온 승인 알림에서 [예]를 누르면 됩니다. 그다음은 자동으로 진행되니 브라우저를 누르거나 닫지 말고 기다려 주세요. '
+            self._log_once(state, 'pwd', '   - [입력 필요] 브라우저에서 비밀번호만 입력해 주세요. 2단계 인증은 휴대폰 알림 [예]를 누르거나 인증 앱의 6자리 코드를 입력하면 됩니다. 그다음은 자동으로 진행되니 브라우저를 누르거나 닫지 말고 기다려 주세요. '
                                          '(최초 1회, 이후에는 로그인 상태가 유지됩니다)\n'
                                          '   - 이메일을 잘못 넣었다면 [중단하고 처음부터] 를 누르세요.')
             return True
@@ -1699,6 +1702,8 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                     self.log('2/6. Google Cloud 인증 요청 중 (OAuth Playground)...')
                     token = self._get_token(context, page)
                     self.log('   - 인증 토큰 획득 완료')
+                # R724 (사용자 결정): 로그인 직후 같은 브라우저에서 2단계 인증 설정을 확인/완료
+                self._require_2sv(page, check_first=True)
 
                 self.set_progress(0.30)
                 if reuse:
