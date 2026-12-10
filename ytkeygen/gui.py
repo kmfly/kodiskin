@@ -199,7 +199,7 @@ class ApiError(RuntimeError):
 
 
 APP_NAME = 'Kodi Youtube 애드온용 API 키 자동생성기'
-APP_VERSION = '0.4'
+APP_VERSION = '0.5'
 LOG_FILENAME = 'kodiyoutube_debug.log'
 
 
@@ -911,14 +911,32 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
 
     def _dismiss_banners(self, page):
         # R708: Google Cloud 2단계 인증(2SV) 안내 창(2026-12-15부터 의무)은 [Remind me later]로 닫고 진행
-        for txt in ('OK, got it', 'Dismiss', 'Remind me later'):
+        # R718: 모달이 떠 있으면 뒤의 'Dismiss'(무료 체험 배너) 클릭이 30초 기다리다 실패했음 ->
+        #       모달 버튼을 먼저, 짧은 timeout으로 누르고, 안 되면 JS로 직접 클릭. Enable MFA는 누르지 않음
+        #       (보안 설정 페이지로 넘어가 자동 진행이 끊김).
+        for txt in ('Remind me later', 'OK, got it', 'Dismiss'):
             try:
                 el = self._first_visible(page.get_by_role('button', name=exact(txt)))
                 if el is not None:
-                    el.click()
+                    el.click(timeout=2000)
+                    self.debug_only_log(f'Dismiss clicked: {txt}')
                     time.sleep(0.5)
-            except Exception:
-                pass
+            except Exception as e:
+                self.debug_only_log(f'Dismiss click failed: {txt}: {e}')
+        try:
+            hit = page.evaluate("""() => {
+                const want = ['remind me later', 'ok, got it'];
+                for (const b of document.querySelectorAll('button, [role="button"], a')) {
+                    const t = (b.innerText || b.textContent || '').trim().toLowerCase();
+                    if (want.includes(t) && b.offsetParent !== null) { b.click(); return t; }
+                }
+                return '';
+            }""")
+            if hit:
+                self.debug_only_log(f'Dismiss JS clicked: {hit}')
+                time.sleep(0.5)
+        except Exception:
+            pass
 
     @staticmethod
     def _page_text(page):
