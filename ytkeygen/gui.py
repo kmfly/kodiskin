@@ -135,7 +135,7 @@ def _discover_http_scan():
 def find_tv(log=None):
     """UDP 먼저, 안 되면 HTTP 스캔. (ip, port) 또는 None."""
     log = log or (lambda m: None)
-    log('TV 찾는 중 (UDP)...')
+    log('Kodi 찾는 중 (UDP)...')
     found = _discover_udp()
     if not found:
         log('UDP 응답 없음 → 같은 대역을 직접 확인하는 중...')
@@ -159,7 +159,7 @@ def send_to_tv(ip, port, pin, keys, email=''):
     code, info = _tv_http(ip, port, '/pkm-pin', body, timeout=30)
     if code == 0:
         return False, '연결하지 못했습니다: ' + str(info.get('msg', ''))[:120], 0
-    return bool(info.get('ok')), info.get('msg') or f'TV 응답 오류 ({code})', code
+    return bool(info.get('ok')), info.get('msg') or f'Kodi 응답 오류 ({code})', code
 
 
 def tv_status(ip, port, pin):
@@ -199,7 +199,7 @@ class ApiError(RuntimeError):
 
 
 APP_NAME = 'Kodi Youtube 애드온용 API 키 자동생성기'
-APP_VERSION = '0.3'
+APP_VERSION = '0.4'
 LOG_FILENAME = 'kodiyoutube_debug.log'
 
 
@@ -402,14 +402,14 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         self.client_id_entry = self._create_result_row(result_frame, 'Client ID:', 1)
         self.client_secret_entry = self._create_result_row(result_frame, 'Client Secret:', 2)
 
-        self.tv_btn = ctk.CTkButton(self, text='TV로 보내기',
+        self.tv_btn = ctk.CTkButton(self, text='Kodi로 보내기',
                                     font=ctk.CTkFont(size=22, weight='bold'), height=64,
                                     fg_color='#E5B400', hover_color='#B58F00', text_color='#111111',
                                     text_color_disabled='#6B5A1E', state='disabled', command=self.open_tv_send)
         self.tv_btn.pack(fill='x', padx=20, pady=(4, 8))
         self._btn(self.tv_btn, False)
 
-        ctk.CTkLabel(self, text='TV에서 PlexKM 설정 → YouTube → "YouTube API 키 받기"를 실행하면 나오는 4자리 코드를 입력하면 기기로 키가 전송됩니다.',
+        ctk.CTkLabel(self, text='Kodi에서 PlexKM 설정 → YouTube → "YouTube API 키 받기"를 실행하면 나오는 4자리 코드를 입력하면 Kodi로 키가 전송됩니다.',
                      wraplength=620, justify='center', font=ctk.CTkFont(size=12), text_color='#A0A0A0').pack(pady=(0, 15))
 
     def _create_result_row(self, parent, label_text, row_idx):
@@ -846,6 +846,8 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                 return True
             if time.time() >= end:
                 break
+            # R709: 늦게 뜨는 안내 창(2단계 인증 등)이 버튼을 가리면 클릭이 막힘 -> 매번 닫아 보고 다시 시도
+            self._dismiss_banners(page)
             time.sleep(0.5)
         if required:
             raise RuntimeError(f'화면 요소를 찾지 못함 또는 비활성 상태: {what}')
@@ -1917,27 +1919,27 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
             win.focus_force()
             return
         win = ctk.CTkToplevel(self)
-        win.title('TV로 보내기 - PlexKM 쉴드')
+        win.title('Kodi로 보내기 - PlexKM')
         win.geometry('540x660')
         win.resizable(False, False)
         win.transient(self)
         self.tv_window = win
-        ctk.CTkLabel(win, text='TV 화면에 나온 4자리 코드를 입력하세요',
+        ctk.CTkLabel(win, text='Kodi 화면에 나온 4자리 코드를 입력하세요',
                      font=ctk.CTkFont(size=15, weight='bold')).pack(pady=(20, 4))
-        ctk.CTkLabel(win, text='TV: PlexKM 설정 → YouTube → YouTube API 키 받기\nPC와 TV는 같은 공유기에 연결 (유선·무선 모두 가능)',
+        ctk.CTkLabel(win, text='Kodi: PlexKM 설정 → YouTube → YouTube API 키 받기\nPC와 Kodi 기기는 같은 공유기에 연결 (유선·무선 모두 가능)',
                      font=ctk.CTkFont(size=12), text_color='#A0A0A0', justify='center', wraplength=460).pack(padx=20)
         pin_entry = ctk.CTkEntry(win, width=180, height=52, justify='center',
                                  font=ctk.CTkFont(size=28, weight='bold'), placeholder_text='0000')
         pin_entry.pack(pady=(14, 8))
         addr_var = ctk.BooleanVar(value=False)
-        addr_entry = ctk.CTkEntry(win, width=380, placeholder_text='TV 화면의 주소 예: 192.168.0.111')
+        addr_entry = ctk.CTkEntry(win, width=380, placeholder_text='Kodi 화면의 주소 예: 192.168.0.111')
 
         def toggle_addr():
             if addr_var.get():
                 addr_entry.pack(after=addr_chk, pady=(4, 0))
             else:
                 addr_entry.pack_forget()
-        addr_chk = ctk.CTkCheckBox(win, text='자동으로 못 찾으면: TV 주소 직접 입력', variable=addr_var,
+        addr_chk = ctk.CTkCheckBox(win, text='자동으로 못 찾으면: Kodi 주소 직접 입력', variable=addr_var,
                                    command=toggle_addr, font=ctk.CTkFont(size=12))
         addr_chk.pack(pady=(0, 6))
         status = ctk.CTkLabel(win, text='', wraplength=470, justify='center', font=ctk.CTkFont(size=13))
@@ -2018,20 +2020,20 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         def work(pin, manual):
             keys = (self.generated_data or {}).get('keys', {}).get('personal', {})
             try:
-                found = parse_tv_address(manual) if manual else find_tv(lambda m: (say(m), self.log('[TV] ' + m)))
+                found = parse_tv_address(manual) if manual else find_tv(lambda m: (say(m), self.log('[Kodi] ' + m)))
                 if not found:
-                    say('TV를 찾지 못했습니다. TV에서 "YouTube API 키 받기"가 열려 있는지 확인하고, '
-                        '위의 "TV 주소 직접 입력"에 TV 화면의 주소를 넣어 보세요.', '#FF8A80')
+                    say('Kodi를 찾지 못했습니다. Kodi에서 "YouTube API 키 받기"가 열려 있는지 확인하고, '
+                        '위의 "Kodi 주소 직접 입력"에 Kodi 화면의 주소를 넣어 보세요.', '#FF8A80')
                     return
                 ip, port = found
-                self.log(f'[TV] PlexKM 발견: {ip}:{port}')
-                say(f'TV({ip})로 보내는 중...')
+                self.log(f'[Kodi] PlexKM 발견: {ip}:{port}')
+                say(f'Kodi({ip})로 보내는 중...')
                 ok, msg, code = send_to_tv(ip, port, pin, keys, self.account_email or '')
-                self.log(f'[TV] 전송 결과: {msg}')
+                self.log(f'[Kodi] 전송 결과: {msg}')
                 if not ok:
                     say(msg, '#FF8A80')
                     return
-                say(msg + '\nTV 화면의 로그인 코드를 기다리는 중...', '#A5D6A7')
+                say(msg + '\nKodi 화면의 로그인 코드를 기다리는 중...', '#A5D6A7')
                 end = time.time() + 600
                 shown = ''
                 while time.time() < end and win.winfo_exists():
@@ -2045,15 +2047,15 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                         url = info.get('url') or 'https://www.google.com/device'
                         if not url.startswith('http'):
                             url = 'https://' + url
-                        say('TV에 로그인 코드가 나왔습니다. 아래 순서대로 진행하세요', '#FFE082')
+                        say('Kodi에 로그인 코드가 나왔습니다. 아래 순서대로 진행하세요', '#FFE082')
                         show_link(url, shown)
                     elif st == 'syncing':
                         say(info.get('msg') or '연결됨 · 구독 채널을 가져오는 중', '#A5D6A7')
                     elif st == 'done':
-                        say('완료! ' + (info.get('msg') or 'TV에 YouTube 계정이 연결되었습니다'), '#A5D6A7')
+                        say('완료! ' + (info.get('msg') or 'Kodi에 YouTube 계정이 연결되었습니다'), '#A5D6A7')
                         return
                     elif st == 'error':
-                        say(info.get('msg') or 'TV에서 오류가 났습니다', '#FF8A80')
+                        say(info.get('msg') or 'Kodi에서 오류가 났습니다', '#FF8A80')
                         return
             except Exception as e:
                 self.debug_only_log('TV send error:\n' + traceback.format_exc())
@@ -2075,7 +2077,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                 return
             busy['on'] = True
             send_btn.configure(state='disabled', text='보내는 중...')
-            say('TV 찾는 중...')
+            say('Kodi 찾는 중...')
             threading.Thread(target=work, args=(pin, manual), daemon=True).start()
 
         send_btn.configure(command=do_send)
