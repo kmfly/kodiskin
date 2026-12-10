@@ -208,7 +208,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
     def __init__(self):
         super().__init__()
         self.title(f'{APP_NAME} v{APP_VERSION} - Created by KM')
-        self.geometry('680x880')
+        self.geometry('680x930')
         self.resizable(False, False)
         self.generated_data = None
         self.is_running = False
@@ -346,12 +346,12 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         self.email_entry.bind('<FocusOut>', lambda e: self._complete_email())
         self.hide_var = ctk.BooleanVar(value=self.settings.get('hide_browser', True))
         ctk.CTkCheckBox(option_frame, text='브라우저 숨기기 (로그인이 필요할 때만 표시)',
-                        variable=self.hide_var).grid(row=2, column=1, padx=(5, 12), pady=(2, 2), sticky='w')
+                        variable=self.hide_var).grid(row=2, column=1, padx=(5, 12), pady=(4, 4), sticky='w')
         ctk.CTkLabel(option_frame, text='※ 2단계 인증(로그인 때 휴대폰으로 한 번 더 확인)이 꺼져 있으면 아래 버튼으로 먼저 켜 주세요.\n※ 브라우저가 열리면 비밀번호 입력 + 휴대폰 알림 [예]만 하고 가만히 기다리세요.',
-                     justify='left', anchor='w', font=ctk.CTkFont(size=12, weight='bold'), text_color='#FFB74D').grid(row=3, column=0, columnspan=2, padx=12, pady=(0, 4), sticky='w')
+                     justify='left', anchor='w', font=ctk.CTkFont(size=12, weight='bold'), text_color='#FFB74D').grid(row=3, column=0, columnspan=2, padx=14, pady=(12, 8), sticky='w')
         # R722: 2단계 인증 켜는 페이지를 바로 여는 버튼 (사용자: '켜 달라는데 어쩌라는 건지' 모름)
         ctk.CTkButton(option_frame, text='2단계 인증 켜기 (구글 계정 페이지 열기)', height=28, fg_color='#8A5A00', hover_color='#6B4600',
-                      command=lambda: webbrowser.open(TWO_SV_URL)).grid(row=4, column=0, columnspan=2, padx=12, pady=(0, 10), sticky='w')
+                      command=lambda: webbrowser.open(TWO_SV_URL)).grid(row=4, column=0, columnspan=2, padx=14, pady=(0, 14), sticky='w')
 
         control_frame = ctk.CTkFrame(self)
         control_frame.pack(fill='x', padx=20, pady=10)
@@ -398,7 +398,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                      font=ctk.CTkFont(size=12, weight='bold')).pack(side='left', padx=(2, 0))
         ctk.CTkButton(log_head, text='로그 복사', width=80, height=24,
                       command=self._copy_log).pack(side='right')
-        self.log_box = ctk.CTkTextbox(self, height=160, font=ctk.CTkFont(family='Consolas', size=12))
+        self.log_box = ctk.CTkTextbox(self, height=130, font=ctk.CTkFont(family='Consolas', size=12))
         self.log_box.pack(fill='x', padx=20, pady=(0, 10))
         self.log_box.configure(state='disabled')
 
