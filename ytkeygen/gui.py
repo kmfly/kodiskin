@@ -199,7 +199,7 @@ class ApiError(RuntimeError):
 
 
 APP_NAME = 'Kodi Youtube 애드온용 API 키 자동생성기'
-APP_VERSION = '0.2'
+APP_VERSION = '0.3'
 LOG_FILENAME = 'kodiyoutube_debug.log'
 
 
@@ -650,6 +650,8 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         self._set_busy(True)
         self._btn(self.tv_btn, False)
         self.set_progress(0.05)
+        self.log('[안내] 2026-12-15부터 Google Cloud 콘솔은 구글 계정에 2단계 인증이 켜져 있어야 열립니다. '
+                 '안 켜져 있으면 https://myaccount.google.com/signinoptions/two-step-verification 에서 먼저 켜 주세요.', force=True)
         reuse = self.reuse_var.get() and bool(self._read_last_project())
         threading.Thread(target=self._run_automation, args=(reuse,), daemon=True).start()
 
@@ -881,7 +883,8 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         raise RuntimeError(f'선택하지 못함: {what}')
 
     def _dismiss_banners(self, page):
-        for txt in ('OK, got it', 'Dismiss'):
+        # R708: Google Cloud 2단계 인증(2SV) 안내 창(2026-12-15부터 의무)은 [Remind me later]로 닫고 진행
+        for txt in ('OK, got it', 'Dismiss', 'Remind me later'):
             try:
                 el = self._first_visible(page.get_by_role('button', name=exact(txt)))
                 if el is not None:
