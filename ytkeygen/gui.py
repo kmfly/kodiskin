@@ -200,7 +200,7 @@ class ApiError(RuntimeError):
 
 
 APP_NAME = 'Kodi Youtube 애드온용 API 키 자동생성기'
-APP_VERSION = '0.5'
+APP_VERSION = '0.6'
 LOG_FILENAME = 'kodiyoutube_debug.log'
 
 
@@ -347,8 +347,8 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         self.hide_var = ctk.BooleanVar(value=self.settings.get('hide_browser', True))
         ctk.CTkCheckBox(option_frame, text='브라우저 숨기기 (로그인이 필요할 때만 표시)',
                         variable=self.hide_var).grid(row=2, column=1, padx=(5, 12), pady=(2, 2), sticky='w')
-        ctk.CTkLabel(option_frame, text='※ 구글 계정에 2단계 인증을 먼저 켜 주세요. 브라우저가 열리면 비밀번호 입력 + 휴대폰 알림 [예]만 하고 가만히 기다리세요.',
-                     font=ctk.CTkFont(size=12, weight='bold'), text_color='#FFB74D').grid(row=3, column=0, columnspan=2, padx=12, pady=(0, 10), sticky='w')
+        ctk.CTkLabel(option_frame, text='※ 구글 계정에 2단계 인증을 먼저 켜 주세요.\n※ 브라우저가 열리면 비밀번호 입력 + 휴대폰 알림 [예]만 하고 가만히 기다리세요.',
+                     justify='left', anchor='w', font=ctk.CTkFont(size=12, weight='bold'), text_color='#FFB74D').grid(row=3, column=0, columnspan=2, padx=12, pady=(0, 10), sticky='w')
 
         control_frame = ctk.CTkFrame(self)
         control_frame.pack(fill='x', padx=20, pady=10)
