@@ -23,10 +23,10 @@ python gui.py
 ```
 cd ytkeygen
 python -m pip install -r requirements.txt
-python -m PyInstaller --noconfirm --onefile --windowed --name Kodi_YouTube_KeyGen --collect-all customtkinter --collect-all playwright gui.py
+python -m PyInstaller --noconfirm --onefile --windowed --name PlexKM_YouTube_Key_Maker --collect-all customtkinter --collect-all playwright gui.py
 ```
 
-- 결과: `dist\Kodi_YouTube_KeyGen.exe`
+- 결과: `dist\PlexKM_YouTube_Key_Maker.exe`
 - `pyinstaller` 명령이 인식되지 않으면 위처럼 `python -m PyInstaller` 로 실행하세요. (`py` 런처를 쓰면 `py -m ...`)
 - `--collect-all customtkinter`(화면 테마 파일)와 `--collect-all playwright`(브라우저 제어 드라이버)가 빠지면 exe가 실행 직후 꺼지거나 브라우저 단계에서 오류가 납니다.
 - 실행하자마자 꺼지면 `--windowed` 를 빼고 빌드하면 콘솔에 오류가 보입니다.
@@ -36,5 +36,5 @@ python -m PyInstaller --noconfirm --onefile --windowed --name Kodi_YouTube_KeyGe
 ## 릴리즈 올리기
 
 1. GitHub 저장소의 **Releases → Draft a new release** 에서 새 태그(예: `ytkeygen-v0.2`)를 만듭니다.
-2. `Kodi_YouTube_KeyGen.exe` 와 소스 zip(`Kodi_YouTube_KeyGen_src_v0.2.zip`)을 첨부합니다.
+2. `PlexKM_YouTube_Key_Maker.exe` 와 소스 zip(`PlexKM_YouTube_Key_Maker_src_v0.2.zip`)을 첨부합니다.
 3. 새 태그로 올렸다면 다운로드 주소를 쓰는 곳도 함께 고칩니다: 루트 `README.md`, `docs/YouTube_KeyGen.md`, 앱 안의 `pkm_youtube_guide_pages.py` 의 `KEYGEN_RELEASES`.
