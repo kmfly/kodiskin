@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <addons>
-<addon id="script.pkm.setup" name="PlexKM 설치 도우미" version="0.1.71" provider-name="KM">
+<addon id="script.pkm.setup" name="PlexKM 설치 도우미" version="0.1.72" provider-name="KM">
     <requires>
         <import addon="xbmc.python" version="3.0.0" />
     </requires>
