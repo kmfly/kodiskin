@@ -182,6 +182,7 @@ class _Aborted(BaseException):
     """[중단하고 처음부터] 로 멈춘 실행을 즉시 끝내기 위한 신호 (except Exception 에 잡히지 않음)."""
 
 
+TWO_SV_URL = 'https://myaccount.google.com/signinoptions/two-step-verification'
 _RUN_GEN = [0]  # 현재 유효한 실행 번호. 바뀌면 이전 실행 스레드는 다음 확인 지점에서 바로 끝난다.
 
 
@@ -346,7 +347,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         self.hide_var = ctk.BooleanVar(value=self.settings.get('hide_browser', True))
         ctk.CTkCheckBox(option_frame, text='브라우저 숨기기 (로그인이 필요할 때만 표시)',
                         variable=self.hide_var).grid(row=2, column=1, padx=(5, 12), pady=(2, 2), sticky='w')
-        ctk.CTkLabel(option_frame, text='※ 브라우저가 열리면 비밀번호만 입력하세요 (2단계 인증이면 휴대폰 알림에서 [예]). 나머지는 자동이니 가만히 기다리세요.',
+        ctk.CTkLabel(option_frame, text='※ 구글 계정에 2단계 인증을 먼저 켜 주세요. 브라우저가 열리면 비밀번호 입력 + 휴대폰 알림 [예]만 하고 가만히 기다리세요.',
                      font=ctk.CTkFont(size=12, weight='bold'), text_color='#FFB74D').grid(row=3, column=0, columnspan=2, padx=12, pady=(0, 10), sticky='w')
 
         control_frame = ctk.CTkFrame(self)
@@ -645,6 +646,23 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
             if not self.is_running:
                 self._btn(self.start_btn, True, '#1F6AA5', '#144870', text='발급 시작')
             return
+        # R719 (사용자 결정): 2단계 인증을 켠 계정으로만 진행 (2026-12-15부터 Google Cloud 콘솔 필수)
+        if not self.settings.get('two_sv_ok') and not messagebox.askyesno(
+                '2단계 인증 확인',
+                '2026-12-15부터 Google Cloud 콘솔은 구글 계정에 2단계 인증이 켜져 있어야 열립니다.\n\n'
+                '이 구글 계정에 2단계 인증이 켜져 있나요?\n\n'
+                '[예] 바로 시작합니다\n'
+                '[아니요] 2단계 인증을 켜는 페이지를 엽니다. 켠 뒤 [발급 시작]을 다시 누르세요.'):
+            self.log('[안내] 2단계 인증을 켠 뒤 [발급 시작]을 다시 눌러 주세요: ' + TWO_SV_URL, force=True)
+            try:
+                webbrowser.open(TWO_SV_URL)
+            except Exception:
+                pass
+            self._btn(self.start_btn, True, '#1F6AA5', '#144870', text='발급 시작')
+            return
+        self.settings['two_sv_ok'] = True
+        self._save_settings()
+        self._2sv_done = False
         self.is_running = True
         self._gen += 1
         _RUN_GEN[0] = self._gen
@@ -652,8 +670,6 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         self._set_busy(True)
         self._btn(self.tv_btn, False)
         self.set_progress(0.05)
-        self.log('[안내] 2026-12-15부터 Google Cloud 콘솔은 구글 계정에 2단계 인증이 켜져 있어야 열립니다. '
-                 '안 켜져 있으면 https://myaccount.google.com/signinoptions/two-step-verification 에서 먼저 켜 주세요.', force=True)
         self.log('[주의] 브라우저가 열리면 구글 비밀번호만 입력하고(2단계 인증이 켜져 있으면 휴대폰 알림에서 [예]) 가만히 기다려 주세요. '
                  '나머지는 모두 자동으로 진행됩니다. 중간에 브라우저 화면을 누르거나 창을 닫으면 자동 진행이 멈출 수 있습니다.', force=True)
         reuse = self.reuse_var.get() and bool(self._read_last_project())
@@ -914,7 +930,20 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         # R718: 모달이 떠 있으면 뒤의 'Dismiss'(무료 체험 배너) 클릭이 30초 기다리다 실패했음 ->
         #       모달 버튼을 먼저, 짧은 timeout으로 누르고, 안 되면 JS로 직접 클릭. Enable MFA는 누르지 않음
         #       (보안 설정 페이지로 넘어가 자동 진행이 끊김).
+        # R719: 2단계 인증 안내 창 = 이 계정은 2단계 인증이 꺼져 있음 -> 켜게 하고 기다림 (넘어가지 않음)
+        if not getattr(self, '_2sv_done', False):
+            try:
+                if page.get_by_text(re.compile(r'Turn on 2-step verification|2단계 인증.{0,6}(사용|켜)', re.I)).first.is_visible(timeout=500):
+                    self._require_2sv(page)
+            except _Aborted:
+                raise
+            except RuntimeError:
+                raise
+            except Exception:
+                pass
         for txt in ('Remind me later', 'OK, got it', 'Dismiss'):
+            if txt == 'Remind me later' and not getattr(self, '_2sv_done', False):
+                continue
             try:
                 el = self._first_visible(page.get_by_role('button', name=exact(txt)))
                 if el is not None:
@@ -925,18 +954,64 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                 self.debug_only_log(f'Dismiss click failed: {txt}: {e}')
         try:
             hit = page.evaluate("""() => {
-                const want = ['remind me later', 'ok, got it'];
+                const want = %s;
                 for (const b of document.querySelectorAll('button, [role="button"], a')) {
                     const t = (b.innerText || b.textContent || '').trim().toLowerCase();
                     if (want.includes(t) && b.offsetParent !== null) { b.click(); return t; }
                 }
                 return '';
-            }""")
+            }""" % ("['remind me later', 'ok, got it']" if getattr(self, '_2sv_done', False) else "['ok, got it']"))
             if hit:
                 self.debug_only_log(f'Dismiss JS clicked: {hit}')
                 time.sleep(0.5)
         except Exception:
             pass
+
+    def _require_2sv(self, page):
+        """R719: Google Cloud가 2단계 인증을 요구하면 같은 브라우저 새 탭에 설정 페이지를 열고,
+        사용자가 켤 때까지 기다린 뒤(최대 15분) 콘솔을 새로고침해서 이어서 진행한다."""
+        self.log('   - [입력 필요] 이 구글 계정은 2단계 인증이 꺼져 있습니다. 브라우저 새 탭에서 2단계 인증을 켜 주세요. '
+                 '켜면 자동으로 이어서 진행합니다 (최대 15분 대기).', force=True)
+        self._set_browser_visible(page, True)
+        tab = None
+        try:
+            tab = page.context.new_page()
+            tab.goto(TWO_SV_URL)
+            tab.bring_to_front()
+        except Exception as e:
+            self.debug_only_log(f'2SV tab open failed: {e}')
+        on_re = re.compile(r'Turn off 2-Step Verification|2단계 인증 사용 중지|2-Step Verification is on|2단계 인증 사용 중', re.I)
+        deadline = time.time() + 15 * 60
+        done = False
+        while time.time() < deadline:
+            _abort_check()
+            time.sleep(3)
+            try:
+                if tab is None or tab.is_closed():
+                    done = True  # 사용자가 탭을 닫음 = 완료로 보고 콘솔에서 다시 확인
+                    break
+                if on_re.search(tab.evaluate('() => document.body.innerText') or ''):
+                    done = True
+                    break
+            except Exception:
+                pass
+        if not done:
+            raise RuntimeError('2단계 인증이 켜지지 않아 중단했습니다. 켠 뒤 [발급 시작]을 다시 눌러 주세요.')
+        self._2sv_done = True
+        self.settings['two_sv_ok'] = True
+        self.log('   - 2단계 인증 확인. 이어서 진행합니다.', force=True)
+        try:
+            if tab is not None and not tab.is_closed():
+                tab.close()
+        except Exception:
+            pass
+        try:
+            page.bring_to_front()
+            page.reload()
+            time.sleep(2)
+        except Exception:
+            pass
+        self._set_browser_visible(page, False)
 
     @staticmethod
     def _page_text(page):
