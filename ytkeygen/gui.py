@@ -267,8 +267,10 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
             eta = next((e for k, e in self.STEP_ETA if k in msg), '')
             name = re.sub(r'\s*\([^)]*\)', '', msg.lstrip('- ').rstrip('.')).strip()  # 괄호 안 안내는 뒤에 따로 표시
             name = re.sub(r'^\d/6\.\s*', '', name)
-            if len(name) > 34:
-                name = name[:34].rstrip() + '…'
+            if len(name) > 44:  # R729: 34자에서 문장 중간이 잘렸음 -> 44자, 단어 경계에서 자름
+                cut = name[:44]
+                sp = cut.rfind(' ')
+                name = (cut[:sp] if sp > 24 else cut).rstrip(' ,.·') + '…'
             self._step = (name, now, eta)
         elif prev and now - prev[1] >= 10:
             self._step = None
@@ -719,7 +721,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
 
     def _accept_cloud_terms(self, page):
         """새 계정이 Google Cloud 약관에 동의하지 않아 API 호출이 400으로 막힌 경우, 약관 페이지에서 자동 동의 (best-effort)."""
-        self.log('   - Google Cloud 약관 동의가 필요한 계정입니다. 자동으로 동의를 시도합니다...')
+        self.log('   - Google Cloud 약관 자동 동의 중...')  # R729: 짧게 (진행 표시줄 아래에서 잘렸음)
         btn_names = [r'agree and continue', r'agree', r'accept', r'동의 및 계속', r'동의', r'계속', r'continue']
         for url in ('https://console.developers.google.com/terms/cloud',
                     'https://console.cloud.google.com/?hl=en'):
@@ -1754,7 +1756,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                 self.log('   - API Key 생성 완료: ' + api_key[:12] + '...')
 
                 self.set_progress(0.75)
-                self.log('6/6. OAuth 동의 화면 구성 → 프로덕션 게시 → TV 클라이언트 생성 중 (전체 2~3분)...')
+                self.log('6/6. 동의 화면 · 프로덕션 게시 · TV 클라이언트 생성 중 (전체 2~3분)...')
                 if self.hide_browser:  # 사용자 입력이 필요 없는 단계: 확실히 최소화
                     self._browser_visible = True
                     self._set_browser_visible(page, False)
@@ -1766,7 +1768,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                         self.set_progress(0.82)
                         self._publish(page, project_id)
                         self.set_progress(0.88)
-                        self.log('   - 마무리 중: TV용 클라이언트를 만들고 키를 받는 중입니다. 잠시 기다려 주세요 (보통 30초 안팎)...')
+                        self.log('   - 마무리 중: TV용 클라이언트와 키 받는 중 (보통 30초 안팎)...')
                         self._create_client(page, project_id)
                         client_id, client_secret = self._wait_credentials(page, 60)
                         if client_id:
