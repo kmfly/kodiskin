@@ -201,7 +201,7 @@ class ApiError(RuntimeError):
 
 
 APP_NAME = 'Kodi Youtube 애드온용 API 키 자동생성기'
-APP_VERSION = '0.8'
+APP_VERSION = '0.9'
 LOG_FILENAME = 'kodiyoutube_debug.log'
 
 
@@ -348,7 +348,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         self.hide_var = ctk.BooleanVar(value=self.settings.get('hide_browser', True))
         ctk.CTkCheckBox(option_frame, text='브라우저 숨기기 (로그인이 필요할 때만 표시)',
                         variable=self.hide_var).grid(row=2, column=1, padx=(5, 12), pady=(4, 4), sticky='w')
-        ctk.CTkLabel(option_frame, text='※ 브라우저가 열리면 구글 비밀번호를 입력하고, 2단계 인증 설정 화면이 나오면 완료해 주세요.\n※ 로그인 확인(휴대폰 알림 [예] 또는 인증 앱 6자리 코드) 뒤에는 모두 자동입니다. 가만히 기다리세요.',
+        ctk.CTkLabel(option_frame, text='※ 브라우저가 열리면 구글 비밀번호를 입력하고, 2단계 인증 화면이 나오면 파란 [2단계 인증 사용 설정]을 누르세요 (OTP 앱 없어도 됨).\n※ 로그인 확인(휴대폰 알림 [예] 또는 인증 앱 6자리 코드) 뒤에는 모두 자동입니다. 가만히 기다리세요.',
                      justify='left', anchor='w', font=ctk.CTkFont(size=12, weight='bold'), text_color='#FFB74D').grid(row=3, column=0, columnspan=2, padx=14, pady=(12, 14), sticky='w')
 
         control_frame = ctk.CTkFrame(self)
@@ -997,8 +997,11 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                         return
                 except Exception:
                     pass
-        self.log('   - [입력 필요] 브라우저에서 2단계 인증 설정을 완료해 주세요 (비밀번호를 다시 물으면 입력). '
-                 '완료되면 자동으로 이어서 진행합니다 (최대 15분 대기).', force=True)
+        # R728: 무엇을 누르면 되는지 구체적으로 (OTP 앱이 필요하다고 오해함)
+        self.log('   - [입력 필요] 브라우저의 2단계 인증 화면 맨 아래 파란 [2단계 인증 사용 설정] 버튼을 누르세요.\n'
+                 '      · OTP 앱은 없어도 됩니다. 휴대폰 번호(문자)나 Google 메시지(휴대폰 알림) 중 하나만 있으면 켜집니다.\n'
+                 '      · 전화번호가 없으면 [전화번호]에서 먼저 추가하세요. 비밀번호를 다시 물으면 입력하세요.\n'
+                 '      · 켜지면 자동으로 이어서 진행합니다 (최대 15분 대기).', force=True)
         self._set_browser_visible(page, True)
         try:
             if tab is not None:
