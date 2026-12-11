@@ -1,9 +1,9 @@
-# Kodi YouTube KeyGen 소스 (v0.2)
+# PlexKM YouTube Key Maker 소스
 
 PlexKM YouTube 화면에 필요한 API 키와 OAuth 클라이언트(TV용)를 자동으로 만드는 Windows 프로그램의 소스입니다.
 사용 방법은 [docs/YouTube_KeyGen.md](../docs/YouTube_KeyGen.md) 를 보세요.
 
-- 파일: `gui.py` (프로그램 전체), `requirements.txt`, `build.bat`
+- 파일: `gui.py` (프로그램 전체), `requirements.txt`
 - v0.2 추가: **TV로 보내기** (TV의 4자리 코드를 입력하면 같은 공유기(유선·무선 모두)의 PlexKM 쉴드로 바로 전송)
 
 ## 직접 실행 (파이썬)
@@ -18,7 +18,7 @@ python gui.py
 
 ## exe 만들기 (Windows)
 
-가장 쉬운 방법은 `build.bat` 을 더블클릭하는 것입니다. 직접 하려면 명령 프롬프트나 PowerShell에서:
+명령 프롬프트나 PowerShell에서:
 
 ```
 cd ytkeygen
