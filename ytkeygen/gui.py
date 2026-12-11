@@ -350,7 +350,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         self.hide_var = ctk.BooleanVar(value=self.settings.get('hide_browser', True))
         ctk.CTkCheckBox(option_frame, text='브라우저 숨기기 (로그인이 필요할 때만 표시)',
                         variable=self.hide_var).grid(row=2, column=1, padx=(5, 12), pady=(4, 4), sticky='w')
-        ctk.CTkLabel(option_frame, text='※ 브라우저가 열리면 구글 비밀번호를 입력하고, 2단계 인증 화면이 나오면 파란 [2단계 인증 사용 설정]을 누르세요 (OTP 앱 없어도 됨).\n※ 로그인 확인(휴대폰 알림 [예] 또는 인증 앱 6자리 코드) 뒤에는 모두 자동입니다. 가만히 기다리세요.',
+        ctk.CTkLabel(option_frame, text='※ 브라우저가 열리면 구글 비밀번호를 입력하세요.\n※ 2단계 인증 화면이 나오면 파란 [2단계 인증 사용 설정]을 누르세요 (OTP 앱 없어도 됨).\n※ 로그인 확인(휴대폰 알림 [예] 또는 인증 앱 6자리 코드) 뒤에는 모두 자동입니다. 가만히 기다리세요.',
                      justify='left', anchor='w', font=ctk.CTkFont(size=12, weight='bold'), text_color='#FFB74D').grid(row=3, column=0, columnspan=2, padx=14, pady=(12, 14), sticky='w')
 
         control_frame = ctk.CTkFrame(self)
