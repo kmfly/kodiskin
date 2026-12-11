@@ -13,6 +13,7 @@ import threading
 import time
 import traceback
 import urllib.error
+import urllib.parse
 import urllib.request
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
@@ -200,7 +201,7 @@ class ApiError(RuntimeError):
 
 
 APP_NAME = 'Kodi Youtube 애드온용 API 키 자동생성기'
-APP_VERSION = '0.7'
+APP_VERSION = '0.8'
 LOG_FILENAME = 'kodiyoutube_debug.log'
 
 
@@ -426,8 +427,26 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
             row=row_idx, column=2, padx=(5, 12), pady=6)
         return entry
 
-    def _profile_base(self):
+    def _profile_root(self):
         return os.path.join(os.environ.get('LOCALAPPDATA', get_app_dir()), 'KodiYTKeyGen_Profile')
+
+    def _profile_base(self):
+        """v0.8 (R704): 계정마다 따로 쓰는 브라우저 프로필.  하나를 같이 쓰면 예전에
+        로그인한 다른 계정이 남아 있어 2단계 인증 화면 등이 그 계정으로 열렸다."""
+        email = (getattr(self, 'account_email', '') or '').strip().lower()
+        if not email:
+            return self._profile_root()
+        slug = re.sub(r'[^a-z0-9]+', '_', email).strip('_')[:60]
+        return self._profile_root() + '_' + slug
+
+    def _all_profile_dirs(self):
+        root = self._profile_root()
+        parent, name = os.path.dirname(root), os.path.basename(root)
+        try:
+            return [os.path.join(parent, d) for d in os.listdir(parent)
+                    if d.startswith(name) and os.path.isdir(os.path.join(parent, d))]
+        except Exception:
+            return []
 
     def reset_account(self):
         """계정을 바꿀 때: 저장된 로그인(브라우저 프로필)·토큰·마지막 프로젝트·입력값을 모두 지우고 처음 상태로."""
@@ -473,11 +492,9 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         self._abort_running()
         time.sleep(0.5)
         failed = []
-        base = self._profile_base()
         for _ in range(3):
             failed = []
-            for suffix in ('_chrome', '_msedge', ''):
-                path = base + suffix
+            for path in self._all_profile_dirs():
                 if os.path.isdir(path):
                     shutil.rmtree(path, ignore_errors=True)
                     if os.path.isdir(path):
@@ -490,9 +507,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
 
     def _do_reset(self, delete_now=True):
         failed = []
-        base = self._profile_base()
-        for suffix in (('_chrome', '_msedge', '') if delete_now else ()):
-            path = base + suffix
+        for path in (self._all_profile_dirs() if delete_now else ()):
             if os.path.isdir(path):
                 shutil.rmtree(path, ignore_errors=True)
                 if os.path.isdir(path):
@@ -961,7 +976,9 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         tab = None
         try:
             tab = page.context.new_page()
-            tab.goto(TWO_SV_URL)
+            # v0.8 (R704): 입력한 계정으로 열기 (다른 계정이 로그인돼 있어도)
+            em = (getattr(self, 'account_email', '') or '').strip()
+            tab.goto(TWO_SV_URL + ('?authuser=' + urllib.parse.quote(em) if em else ''))
         except Exception as e:
             self.debug_only_log(f'2SV tab open failed: {e}')
         if check_first and tab is not None:
@@ -1812,7 +1829,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         """캐시 토큰이 없으면 브라우저(숨김)를 잠깐 띄워 Playground로 토큰만 받고 닫음."""
         if self._token_valid():
             return self.token
-        user_data_dir = os.path.join(os.environ.get('LOCALAPPDATA', get_app_dir()), 'KodiYTKeyGen_Profile')
+        user_data_dir = self._profile_base()
         with sync_playwright() as p:
             ctx = self._launch_browser(p, user_data_dir)
             try:
