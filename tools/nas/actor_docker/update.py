@@ -492,6 +492,7 @@ def add_indexes(path):
     with c:
         for name, target in INDEXES:
             c.execute("CREATE INDEX IF NOT EXISTS %s ON %s" % (name, target))
+        c.execute("ANALYZE")
     c.close()
 
 
