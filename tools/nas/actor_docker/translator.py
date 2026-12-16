@@ -72,7 +72,7 @@ def problem(en, ko):
 
 def _piece(text, ask):
     for temperature in (0, 0.3, 0.6):
-        ko = ask(PROMPT + text, temperature).strip()
+        ko = ask(text, temperature).strip()
         if not problem(text, ko):
             return ko
     parts = sentences(text)
@@ -83,7 +83,7 @@ def _piece(text, ask):
 
 
 def translate_bio(english, ask, name_en="", name_ko=""):
-    """성공하면 한글 소개, 한 곳이라도 실패하면 None. ask(prompt, temperature) 는 번역 모델 호출."""
+    """성공하면 한글 소개, 한 곳이라도 실패하면 None. ask(영어 조각, temperature) 는 번역 모델 호출."""
     text = clean(english)
     if not text:
         return ""
