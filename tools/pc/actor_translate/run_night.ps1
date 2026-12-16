@@ -2,8 +2,10 @@
 # 실행: powershell -ExecutionPolicy Bypass -File .\run_night.ps1
 Set-Location $PSScriptRoot
 $env:PYTHONIOENCODING = "utf-8"
-$s = Read-Host "TMDB API 키 (화면에 안 보임)" -AsSecureString
-$env:TMDB_API_KEY = [Net.NetworkCredential]::new('', $s).Password
+if (-not (Test-Path tmdb_key.txt)) {
+    $s = Read-Host "TMDB API 키 (화면에 안 보임)" -AsSecureString
+    $env:TMDB_API_KEY = [Net.NetworkCredential]::new('', $s).Password
+}
 Remove-Item done.flag -ErrorAction SilentlyContinue
 for ($n = 1; $n -le 50; $n++) {
     python bulk.py run translategemma:12b --all 2>&1 | Tee-Object -FilePath night.log -Append
