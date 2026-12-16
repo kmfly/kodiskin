@@ -2,6 +2,7 @@
 
     python bulk.py compare 모델1 모델2 ...   같은 배우 10명을 모델마다 번역해 compare.html 로 비교
     python bulk.py run 모델                   보류 + 불량 번역을 모두 번역 (중단해도 이어서)
+    python bulk.py run 모델 --all             위 것을 먼저 하고, 나머지 기존 번역도 전부 다시
     python bulk.py status                     진행 상황
 
 TMDB 키는 환경변수 TMDB_API_KEY 나 실행 때 입력. 파일에 저장하지 않는다.
@@ -198,9 +199,16 @@ def compare(models):
     log("비교 결과:", path)
 
 
-def plan(m, res):
-    """번역할 배우: 보류 전부 + 기존 translategemma 번역 중 불량."""
+def plan(m, res, everything=False):
+    """번역할 배우: 보류 전부 + 기존 translategemma 번역 중 불량 (+ everything 이면 나머지 전부)."""
     if res.execute("SELECT COUNT(*) FROM todo").fetchone()[0]:
+        if everything:
+            rest = [(r[0], "전체 재번역") for r in m.execute(
+                "SELECT tmdb_id FROM actors WHERE biography_source='tmdb_en_translategemma'")]
+            tmdb_en([r[0] for r in rest], res)
+            res.executemany("INSERT OR IGNORE INTO todo VALUES(?,?)", rest)
+            res.commit()
+            log("번역할 배우", res.execute("SELECT COUNT(*) FROM todo").fetchone()[0])
         return
     deferred = [r[0] for r in m.execute("SELECT tmdb_id FROM actors WHERE biography_source='deferred'")]
     old = m.execute("SELECT tmdb_id, korean_biography FROM actors "
@@ -212,6 +220,9 @@ def plan(m, res):
         why = T.problem(T.clean(en.get(pid) or ""), ko)
         if why:
             todo.append((pid, why))
+    if everything:
+        picked = {pid for pid, _ in todo}
+        todo += [(pid, "전체 재번역") for pid, _ in old if pid not in picked]
     res.executemany("INSERT OR REPLACE INTO todo VALUES(?,?)", todo)
     res.commit()
     count = {}
@@ -220,15 +231,15 @@ def plan(m, res):
     log("번역할 배우", len(todo), count)
 
 
-def run(model):
+def run(model, everything=False):
     gpu()
     m, res = master(), results()
-    plan(m, res)
+    plan(m, res, everything)
     ensure(model)
     ask = asker(model)
     left = [r[0] for r in res.execute(
         "SELECT tmdb_id FROM todo WHERE tmdb_id NOT IN (SELECT tmdb_id FROM bio WHERE model=? AND ok=1) "
-        "ORDER BY tmdb_id", (model,))]
+        "ORDER BY CASE reason WHEN '보류' THEN 0 WHEN '전체 재번역' THEN 2 ELSE 1 END, tmdb_id", (model,))]
     log("남은 배우", len(left), "(Ctrl+C 로 멈춰도 다음에 이어서)")
     start, fails = time.time(), 0
     for i, pid in enumerate(left, 1):
@@ -252,8 +263,8 @@ def main():
     a = sys.argv[1:]
     if a[:1] == ["compare"] and len(a) > 1:
         compare(a[1:])
-    elif a[:1] == ["run"] and len(a) == 2:
-        run(a[1])
+    elif a[:1] == ["run"] and len(a) in (2, 3) and a[2:] in ([], ["--all"]):
+        run(a[1], a[2:] == ["--all"])
     elif a[:1] == ["status"]:
         status()
     else:
