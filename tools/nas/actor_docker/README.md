@@ -11,6 +11,7 @@
 cd /volume1/docker/pkm-actor-updater
 sudo docker compose up -d --build
 sudo docker compose exec actor-updater python update.py --check   # 전부 [O] 인지
+sudo docker compose exec actor-updater python update.py --bio-test  # 보류 소개를 채울 수 있는 비율
 sudo docker compose exec actor-updater python update.py --once    # 시험 (PUBLISH=0)
 ```
 4. `data/name_report.txt`, 로그의 "추가 N" 을 확인하고 `.env` 의 `PUBLISH=1` → `sudo docker compose up -d`
