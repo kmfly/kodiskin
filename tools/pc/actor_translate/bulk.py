@@ -134,6 +134,42 @@ def tmdb_en(ids, res):
 
 
 # ------------------------------------------------------------------ 번역 모델
+def keep_awake():
+    """실행하는 동안 Windows 가 절전으로 들어가지 않게 한다 (화면은 꺼져도 됨)."""
+    try:
+        import ctypes
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)
+        log("실행하는 동안 절전 막음")
+    except Exception:
+        pass
+
+
+def ollama_alive():
+    try:
+        http(OLLAMA + "/api/tags", timeout=10)
+        return True
+    except Exception:
+        return False
+
+
+def revive():
+    """번역기가 죽었으면 다시 켠다."""
+    if ollama_alive():
+        return
+    log("번역기 응답 없음, 다시 켜기")
+    try:
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
+        subprocess.Popen(["ollama", "serve"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         creationflags=flags)
+    except Exception as e:
+        log("번역기 켜기 실패:", e)
+    for _ in range(12):
+        time.sleep(5)
+        if ollama_alive():
+            log("번역기 다시 켜짐")
+            return
+
+
 def ensure(model):
     names = {m["name"] for m in http(OLLAMA + "/api/tags").get("models", [])}
     if model not in names and model + ":latest" not in names:
@@ -233,22 +269,40 @@ def plan(m, res, everything=False):
 
 def run(model, everything=False):
     gpu()
+    revive()
     m, res = master(), results()
     plan(m, res, everything)
+    tmdb_en([r[0] for r in res.execute("SELECT tmdb_id FROM todo")], res)  # 지난번에 못 받은 것
     ensure(model)
     ask = asker(model)
     left = [r[0] for r in res.execute(
         "SELECT tmdb_id FROM todo WHERE tmdb_id NOT IN (SELECT tmdb_id FROM bio WHERE model=? AND ok=1) "
         "ORDER BY CASE reason WHEN '보류' THEN 0 WHEN '전체 재번역' THEN 2 ELSE 1 END, tmdb_id", (model,))]
     log("남은 배우", len(left), "(Ctrl+C 로 멈춰도 다음에 이어서)")
+    keep_awake()
     start, fails = time.time(), 0
     for i, pid in enumerate(left, 1):
-        on, _, out, sec = translate(pid, model, ask, m, res)
+        out = None
+        for attempt in range(5):
+            try:
+                on, _, out, sec = translate(pid, model, ask, m, res)
+                break
+            except KeyboardInterrupt:
+                raise
+            except Exception as e:
+                wait = 30 * (attempt + 1)
+                log("오류 (배우 %d, %d번째): %s — %d초 뒤 다시" % (pid, attempt + 1, str(e)[:150], wait))
+                time.sleep(wait)
+                revive()
+        else:
+            log("배우 %d 건너뜀 (계속 오류)" % pid)
         fails += 0 if out else 1
         if i % 10 == 0 or i == len(left):
             per = (time.time() - start) / i
             log("%d / %d  실패 %d  평균 %.1f초  남은 시간 약 %.1f시간" % (i, len(left), fails, per,
                                                                  per * (len(left) - i) / 3600))
+    open(os.path.join(HERE, "done.flag"), "w").write(time.strftime("%Y-%m-%d %H:%M"))
+    log("전부 끝남")
     status()
 
 
