@@ -10,6 +10,7 @@
 
     python update.py           매일 RUN_AT 에 실행 (컨테이너 기본)
     python update.py --check   연결 확인만
+    python update.py --bio-test  보류 배우 50명에 채울 소개가 있는지 확인
     python update.py --once    지금 한 번 실행 (--publish-now 를 붙이면 게시 간격 무시)
 """
 import base64, datetime, hashlib, json, os, re, shutil, sqlite3, subprocess, sys, time, traceback
@@ -595,6 +596,29 @@ def run_once(force=False):
     publish(st, man, count)
 
 
+def bio_test(n=50):
+    """보류 배우 표본에 TMDB 소개가 실제로 있는지만 센다. DB 는 바꾸지 않고 번역도 안 한다."""
+    os.makedirs(DATA, exist_ok=True)
+    sync_master(state_db())
+    master = sqlite3.connect(MASTER)
+    rows = master.execute("SELECT tmdb_id FROM actors WHERE biography_source='deferred' ORDER BY RANDOM() LIMIT ?",
+                          (n,)).fetchall()
+    count = {"한글 소개": 0, "영어 소개(번역 가능)": 0, "소개 없음": 0, "조회 실패": 0}
+    for (pid,) in rows:
+        try:
+            if HANGUL.search(str(tmdb("/person/%s" % pid, language="ko-KR").get("biography") or "")):
+                count["한글 소개"] += 1
+            elif str(tmdb("/person/%s" % pid, language="en-US").get("biography") or "").strip():
+                count["영어 소개(번역 가능)"] += 1
+            else:
+                count["소개 없음"] += 1
+        except Exception as e:
+            count["조회 실패"] += 1
+            log("조회 실패", pid, e)
+    log("보류 배우 표본 %d명:" % len(rows), ", ".join("%s %d" % kv for kv in count.items()))
+    return 0
+
+
 def check():
     ok = True
     for label, fn in (
@@ -624,6 +648,8 @@ def _write_access():
 def main():
     if "--check" in sys.argv:
         return check()
+    if "--bio-test" in sys.argv:
+        return bio_test()
     if "--once" in sys.argv:
         run_once(force="--publish-now" in sys.argv)
         return 0
