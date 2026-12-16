@@ -2,6 +2,8 @@
 # 실행: powershell -ExecutionPolicy Bypass -File .\run_night.ps1
 Set-Location $PSScriptRoot
 $env:PYTHONIOENCODING = "utf-8"
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+$OutputEncoding = [Text.Encoding]::UTF8
 if (-not (Test-Path tmdb_key.txt)) {
     $s = Read-Host "TMDB API 키 (화면에 안 보임)" -AsSecureString
     $env:TMDB_API_KEY = [Net.NetworkCredential]::new('', $s).Password
