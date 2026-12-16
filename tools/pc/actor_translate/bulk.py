@@ -5,7 +5,7 @@
     python bulk.py run 모델 --all             위 것을 먼저 하고, 나머지 기존 번역도 전부 다시
     python bulk.py status                     진행 상황
 
-TMDB 키는 환경변수 TMDB_API_KEY 나 실행 때 입력. 파일에 저장하지 않는다.
+TMDB 키는 같은 폴더의 tmdb_key.txt, 환경변수 TMDB_API_KEY, 실행 때 입력 순으로 찾는다.
 결과는 results.db 에만 쓴다. 게시 DB 는 건드리지 않는다.
 """
 import getpass, hashlib, html, json, os, re, sqlite3, subprocess, sys, time, urllib.parse, urllib.request
@@ -119,7 +119,9 @@ def tmdb_en(ids, res):
     if not need:
         return
     if not KEY:
-        KEY.append(os.environ.get("TMDB_API_KEY") or getpass.getpass("TMDB API 키 (화면에 안 보임): ").strip())
+        f = os.path.join(HERE, "tmdb_key.txt")
+        saved = open(f, encoding="utf-8-sig").read().strip() if os.path.isfile(f) else ""
+        KEY.append(os.environ.get("TMDB_API_KEY") or saved or getpass.getpass("TMDB API 키 (화면에 안 보임): ").strip())
     log("TMDB 영어 소개·출연작 제목 받기", len(need))
 
     def one(pid):
