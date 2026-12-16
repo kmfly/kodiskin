@@ -1,0 +1,18 @@
+services:
+  actor-updater:
+    build: .
+    image: pkm-actor-updater:1
+    container_name: pkm-actor-updater
+    env_file: .env
+    volumes:
+      - ./data:/data
+    depends_on:
+      - ollama
+    restart: unless-stopped
+
+  ollama:                      # 번역기. 포트는 밖에 열지 않는다
+    image: ollama/ollama
+    container_name: pkm-translator
+    volumes:
+      - ./ollama:/root/.ollama
+    restart: unless-stopped
