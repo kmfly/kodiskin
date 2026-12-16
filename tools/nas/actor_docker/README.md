@@ -19,6 +19,10 @@ sudo docker compose exec actor-updater python update.py --once    # 시험 (PUBL
 ## 동작
 - 매일 RUN_AT 에 새로 생기거나 바뀐 작품만 확인. 첫 실행은 전체를 확인해 오래 걸린다.
 - 한 번에 MAX_PER_RUN 명까지 처리, 나머지는 다음 날.
+- 인기작·신작(주간 인기, 개봉 예정, 방영 중, 인기 목록)의 주요 출연진도 미리 추가. 내 Plex 배우를 먼저 처리.
+- 번역이 미뤄졌던 배우 소개를 하루 BIO_PER_RUN 명씩 채운다.
+- 게시는 PUBLISH_DAYS(기본 7일)에 한 번. 바로 게시: `python update.py --once --publish-now`
+- 게시본에 PlexKM 조회문용 색인을 넣어 DB 가 커져도 이름 조회가 느려지지 않게 한다.
 - 작품의 TMDB 출연진에서 확인되는 배우만 추가. 못 찾으면 7일 이상 뒤 다시 시도.
 - 드라마는 작품(시리즈) 출연진 기준. 회차별 단역은 대상이 아니다.
 - 마스터 백업: `data/backup/` (최근 7개). 게시본은 GitHub Release 에도 남는다.

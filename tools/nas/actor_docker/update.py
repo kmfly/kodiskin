@@ -5,9 +5,12 @@
 내 Plex 의 신규 배우 → TMDB · Wikidata → TranslateGemma 번역 → 마스터 DB 에 추가
 → 이름 검사 → kmfly/PKM-Ratings Release + kodiskin manifest 게시.
 
+인기작·신작(PlexKM 신작 소식과 같은 TMDB 목록)의 출연진도 미리 추가하고,
+번역이 미뤄졌던 배우 소개를 채운다.
+
     python update.py           매일 RUN_AT 에 실행 (컨테이너 기본)
     python update.py --check   연결 확인만
-    python update.py --once    지금 한 번 실행
+    python update.py --once    지금 한 번 실행 (--publish-now 를 붙이면 게시 간격 무시)
 """
 import base64, datetime, hashlib, json, os, re, shutil, sqlite3, subprocess, sys, time, traceback
 import unicodedata, urllib.error, urllib.parse, urllib.request
@@ -161,8 +164,13 @@ def state_db():
     c.executescript(
         "CREATE TABLE IF NOT EXISTS items(rk TEXT PRIMARY KEY, updated TEXT);"
         "CREATE TABLE IF NOT EXISTS pending(key TEXT PRIMARY KEY, name TEXT, kind TEXT, tmdb TEXT,"
-        " tries INTEGER DEFAULT 0, next_try TEXT DEFAULT '', note TEXT DEFAULT '');"
+        " tries INTEGER DEFAULT 0, next_try TEXT DEFAULT '', note TEXT DEFAULT '',"
+        " pid INTEGER DEFAULT 0, prio INTEGER DEFAULT 0);"
         "CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);")
+    have = {r[1] for r in c.execute("PRAGMA table_info(pending)")}
+    for col in ("pid", "prio"):
+        if col not in have:
+            c.execute("ALTER TABLE pending ADD COLUMN %s INTEGER DEFAULT 0" % col)
     return c
 
 
@@ -210,6 +218,90 @@ def collect(st, known):
         if items % 500 == 0:
             log("작품 %d개 확인, 새 배우 이름 %d" % (items, added))
     log("수집: 새로/바뀐 작품 %d, DB에 없는 이름 %d" % (items, added))
+
+
+# PlexKM 신작 소식의 목록(trending_week, upcoming, on_the_air) + 인기작
+LISTS = (("movie", "/trending/movie/week"), ("tv", "/trending/tv/week"), ("movie", "/movie/upcoming"),
+         ("tv", "/tv/on_the_air"), ("movie", "/movie/popular"), ("tv", "/tv/popular"))
+
+
+def collect_popular(st, master, known):
+    """인기작·신작의 주요 출연진 중 DB 에 없는 배우. TMDB person id 를 알고 있으니 매칭이 필요 없다."""
+    pages, top = int(ENV("POPULAR_PAGES", "3")), int(ENV("CAST_LIMIT", "10"))
+    if pages <= 0:
+        return
+    have = {r[0] for r in master.execute("SELECT tmdb_id FROM actors")}
+    seen = {r[0] for r in st.execute("SELECT rk FROM items WHERE rk LIKE 'tmdb:%'")}
+    titles = added = 0
+    for kind, path in LISTS:
+        for page in range(1, pages + 1):
+            try:
+                results = tmdb(path, language="ko-KR", region="KR", page=page).get("results", [])
+            except Exception as e:
+                log("TMDB 목록 실패", path, e)
+                break
+            for it in results:
+                rk = "tmdb:%s:%s" % (kind, it.get("id"))
+                if rk in seen:
+                    continue
+                try:
+                    credits = "/tv/%s/aggregate_credits" if kind == "tv" else "/movie/%s/credits"
+                    cast = tmdb(credits % it["id"], language="en-US").get("cast", [])[:top]
+                except Exception as e:
+                    log("출연진 읽기 실패", rk, e)
+                    continue
+                with st:
+                    for p in cast:
+                        name = str(p.get("name") or "").strip()
+                        key = compact(name)
+                        if not key or p.get("id") in have:
+                            continue
+                        if key in known or compact(p.get("original_name")) in known:
+                            continue
+                        added += st.execute(
+                            "INSERT OR IGNORE INTO pending(key,name,kind,tmdb,pid,prio) VALUES(?,?,?,?,?,1)",
+                            (key, name, kind, str(it["id"]), p["id"])).rowcount
+                    st.execute("INSERT OR REPLACE INTO items VALUES(?,?)", (rk, now()))
+                seen.add(rk)
+                titles += 1
+    log("인기작·신작: 새 작품 %d, DB에 없는 배우 %d" % (titles, added))
+
+
+def fill_bios(st, master):
+    """번역이 미뤄졌던(deferred) 배우 소개를 채운다."""
+    limit = int(ENV("BIO_PER_RUN", "100"))
+    rows = master.execute("SELECT tmdb_id FROM actors WHERE biography_source='deferred' LIMIT ?",
+                          (limit,)).fetchall()
+    done = 0
+    for (pid,) in rows:
+        try:
+            bio = str(tmdb("/person/%s" % pid, language="ko-KR").get("biography") or "").strip()
+            source = "tmdb_ko"
+            if not HANGUL.search(bio):
+                text = str(tmdb("/person/%s" % pid, language="en-US").get("biography") or "").strip()
+                bio, source = (translate(text[:2500]), "tmdb_en_translategemma") if text else ("", "none")
+                if not HANGUL.search(bio):
+                    bio, source = "", "none"
+        except Unavailable as e:
+            log("소개 번역 중단 (다음에 이어서):", e)
+            break
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                log("소개 읽기 실패", pid, e)
+                continue
+            bio, source = "", "none"
+        except Exception as e:
+            log("소개 읽기 실패", pid, e)
+            continue
+        with master:
+            master.execute("UPDATE actors SET korean_biography=?, biography_source=?, updated_at=? WHERE tmdb_id=?",
+                           (bio, source, now(), pid))
+        done += 1
+        if done % 20 == 0:
+            log("소개 %d / %d" % (done, len(rows)))
+    left = master.execute("SELECT COUNT(*) FROM actors WHERE biography_source='deferred'").fetchone()[0]
+    log("소개 처리 %d, 남은 %d" % (done, left))
+    return done
 
 
 # ---------------------------------------------------------------- 매칭 / 추가
@@ -288,15 +380,15 @@ def add_actor(master, a):
 
 def process(st, master):
     limit = int(ENV("MAX_PER_RUN", "200"))
-    rows = st.execute("SELECT key,name,kind,tmdb,tries FROM pending WHERE next_try<=? ORDER BY tries, rowid",
+    rows = st.execute("SELECT key,name,kind,tmdb,tries,pid FROM pending WHERE next_try<=? ORDER BY prio, tries, rowid",
                       (now(),)).fetchall()
     cache, added, linked, handled = {}, 0, 0, 0
-    for key, name, kind, tid, tries in rows:
+    for key, name, kind, tid, tries, known_pid in rows:
         if handled >= limit:
             break
         handled += 1
         try:
-            pid, method = match(name, kind, tid, cache)
+            pid, method = (known_pid, "exact_credit_name") if known_pid else match(name, kind, tid, cache)
             if not pid:
                 raise LookupError("TMDB 출연진에서 못 찾음")
             with master:
@@ -382,6 +474,27 @@ def backup():
         os.remove(os.path.join(d, old))
 
 
+# PlexKM 의 이름 조회문(COLLATE NOCASE, CAST)에 맞춘 색인. 기기에서 조회가 전체 훑기가 되지 않게.
+INDEXES = (
+    ("pkm_i_id_text", "actors(CAST(tmdb_id AS TEXT))"),
+    ("pkm_i_src", "actors(source_name COLLATE NOCASE)"),
+    ("pkm_i_srcn", "actors(source_name_normalized COLLATE NOCASE)"),
+    ("pkm_i_ko", "actors(korean_name COLLATE NOCASE)"),
+    ("pkm_i_orig", "actors(original_name COLLATE NOCASE)"),
+    ("pkm_i_alias", "actor_alias(alias COLLATE NOCASE)"),
+    ("pkm_i_aliasn", "actor_alias(alias_normalized COLLATE NOCASE)"),
+    ("pkm_i_aliasc", "actor_alias(alias_compact COLLATE NOCASE)"),
+)
+
+
+def add_indexes(path):
+    c = sqlite3.connect(path)
+    with c:
+        for name, target in INDEXES:
+            c.execute("CREATE INDEX IF NOT EXISTS %s ON %s" % (name, target))
+    c.close()
+
+
 def build_dist():
     os.makedirs(os.path.dirname(DIST), exist_ok=True)
     shutil.copy2(MASTER, DIST)
@@ -389,6 +502,7 @@ def build_dist():
                     "--overrides", os.path.join(HERE, "actor_name_overrides.json"),
                     "--state", os.path.join(DATA, "name_state.json"),
                     "--report", os.path.join(DATA, "name_report.txt")], check=True)
+    add_indexes(DIST)
     c = sqlite3.connect(DIST)
     if c.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
         raise RuntimeError("배포본 손상")
@@ -435,11 +549,21 @@ def publish(st, man, count):
     shutil.copy2(DIST, MASTER)
     meta_set(st, "remote_sha", digest)
     meta_set(st, "dirty", "")
+    meta_set(st, "last_publish", now())
     log("게시 완료: 배우 %d, %s" % (count, tag))
 
 
 # ---------------------------------------------------------------- 실행
-def run_once():
+def publish_due(st):
+    """사용자 기기가 DB 를 자주 다시 받지 않게 PUBLISH_DAYS 일에 한 번만 게시."""
+    last = meta_get(st, "last_publish")
+    if not last:
+        return True
+    age = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None) - datetime.datetime.fromisoformat(last)
+    return age >= datetime.timedelta(days=float(ENV("PUBLISH_DAYS", "7"))) - datetime.timedelta(hours=2)
+
+
+def run_once(force=False):
     os.makedirs(DATA, exist_ok=True)
     st = state_db()
     man = sync_master(st)
@@ -448,9 +572,12 @@ def run_once():
     except Exception as e:
         log("번역기 준비 실패 (번역이 필요 없는 배우만 처리):", e)
     master = sqlite3.connect(MASTER)
-    collect(st, known_names(master))
+    known = known_names(master)
+    collect(st, known)
+    collect_popular(st, master, known)
     backup()
     changed = process(st, master)
+    changed += fill_bios(st, master)
     master.close()
     if changed:
         meta_set(st, "dirty", "1")
@@ -460,6 +587,9 @@ def run_once():
     count = build_dist()
     if ENV("PUBLISH", "0") != "1":
         log("PUBLISH=0: 게시하지 않음. 확인용 DB:", DIST, "배우", count)
+        return
+    if not force and not publish_due(st):
+        log("게시 간격(%s일)이 안 됨: 모아서 다음에 게시" % ENV("PUBLISH_DAYS", "7"))
         return
     publish(st, man, count)
 
@@ -494,7 +624,7 @@ def main():
     if "--check" in sys.argv:
         return check()
     if "--once" in sys.argv:
-        run_once()
+        run_once(force="--publish-now" in sys.argv)
         return 0
     hour, minute = [int(x) for x in ENV("RUN_AT", "04:00").split(":")]
     while True:
