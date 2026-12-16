@@ -14,13 +14,14 @@ BOILERPLATE = (r"From Wikipedia,? the free encyclopedia[\.:]?",
                r"Description above (is )?from the Wikipedia .*?(full list of contributors on Wikipedia\.?|$)",
                r"Biography (above )?from Wikipedia.*?(\.|$)",
                r"\(?Source:? Wikipedia\)?\.?")
+CHATTER = re.compile(r"귀하|질문|알려주신|다음과 같습니다|번역(문|본|하면|해 ?드|은 다음)|원문|영어 텍스트")
 FOREIGN = re.compile(r"[Ͱ-ϿЀ-ԯ֐-ۿऀ-෿฀-໿က-႟"
                      r"Ⴀ-ჿ぀-ヿ㐀-䶿一-鿿�]")
 ABBR = re.compile(r"(\b[A-Z]|\b(Mr|Mrs|Ms|Dr|St|Jr|Sr|Lt|Col|Gen|Sgt|Capt|vs|No|Vol|Mt|Prof|Rev|etc|e\.g|i\.e))\.$")
 
 
 def clean(text):
-    text = str(text or "").replace("\r", "")
+    text = re.sub(r"[\u200b-\u200f\u2060\ufeff]", "", str(text or "")).replace("\r", "")
     for p in BOILERPLATE:
         text = re.sub(p, "", text, flags=re.I | re.S)
     text = "\n".join(" ".join(line.split()) for line in text.split("\n"))
@@ -65,6 +66,8 @@ def problem(en, ko):
         return "번역 안 됨"
     if len(en) > 120 and len(ko) < MIN_RATIO * len(en):
         return "누락"
+    if CHATTER.search(ko) and not CHATTER.search(en):
+        return "덧붙임"
     if len(ko) > 1.5 * len(en) + 60 or re.search(r"(.{12,}?)\1\1", ko):
         return "반복·덧붙임"
     return ""
@@ -82,7 +85,14 @@ def _piece(text, ask):
     return None if None in done else " ".join(done)
 
 
-def translate_bio(english, ask, name_en="", name_ko=""):
+def apply_terms(text, terms):
+    """영어 작품명 → 한국 개봉명. 긴 것부터 바꾼다."""
+    for en in sorted(terms, key=len, reverse=True):
+        text = re.sub(r"(?<![\w'])%s(?![\w'])" % re.escape(en), terms[en].replace("\\", "\\\\"), text)
+    return text
+
+
+def translate_bio(english, ask, name_en="", name_ko="", terms=None):
     """성공하면 한글 소개, 한 곳이라도 실패하면 None. ask(영어 조각, temperature) 는 번역 모델 호출."""
     text = clean(english)
     if not text:
@@ -92,6 +102,7 @@ def translate_bio(english, ask, name_en="", name_ko=""):
         en_parts, ko_parts = name_en.split(), name_ko.split()
         if len(en_parts) == len(ko_parts) > 1 and len(en_parts[-1]) >= 4:
             text = re.sub(r"\b%s\b" % re.escape(en_parts[-1]), ko_parts[-1], text)
+    text = apply_terms(text, terms or {})
     paragraphs = []
     for paragraph in text.split("\n\n"):
         done = [_piece(c, ask) for c in chunks(paragraph.replace("\n", " "))]
