@@ -67,6 +67,9 @@ def results():
     db.executescript("""
         CREATE TABLE IF NOT EXISTS en(tmdb_id INTEGER PRIMARY KEY, text TEXT);
         CREATE TABLE IF NOT EXISTS terms(tmdb_id INTEGER PRIMARY KEY, map TEXT);
+        CREATE TABLE IF NOT EXISTS aka(tmdb_id INTEGER PRIMARY KEY, names TEXT);
+        CREATE TABLE IF NOT EXISTS names(tmdb_id INTEGER, model TEXT, ko TEXT, PRIMARY KEY(tmdb_id, model));
+        CREATE TABLE IF NOT EXISTS wiki(tmdb_id INTEGER PRIMARY KEY, label TEXT, kowiki TEXT);
         CREATE TABLE IF NOT EXISTS todo(tmdb_id INTEGER PRIMARY KEY, reason TEXT);
         CREATE TABLE IF NOT EXISTS bio(tmdb_id INTEGER, model TEXT, ko TEXT, ok INTEGER, sec REAL,
                                        at TEXT, PRIMARY KEY(tmdb_id, model));""")
@@ -110,7 +113,8 @@ def credit_terms(pid):
 
 
 def tmdb_en(ids, res):
-    have = {r[0] for r in res.execute("SELECT tmdb_id FROM en WHERE tmdb_id IN (SELECT tmdb_id FROM terms)")}
+    have = {r[0] for r in res.execute("SELECT tmdb_id FROM en WHERE tmdb_id IN (SELECT tmdb_id FROM terms) "
+                                      "AND tmdb_id IN (SELECT tmdb_id FROM aka)")}
     need = [i for i in ids if i not in have]
     if not need:
         return
@@ -120,11 +124,14 @@ def tmdb_en(ids, res):
 
     def one(pid):
         p = tmdb_get("/person/%d" % pid, "en-US")
-        return pid, (None if p is None else str(p.get("biography") or "")), credit_terms(pid)
+        return pid, p, credit_terms(pid)
 
     with ThreadPoolExecutor(8) as ex:
-        for i, (pid, text, terms) in enumerate(ex.map(one, need), 1):
+        for i, (pid, p, terms) in enumerate(ex.map(one, need), 1):
+            text = None if p is None else str(p.get("biography") or "")
             if text is not None and terms is not None:
+                res.execute("INSERT OR REPLACE INTO aka VALUES(?,?)", (pid, json.dumps(
+                    {"aka": p.get("also_known_as") or [], "birth": p.get("place_of_birth") or ""}, ensure_ascii=False)))
                 res.execute("INSERT OR REPLACE INTO en VALUES(?,?)", (pid, text))
                 res.execute("INSERT OR REPLACE INTO terms VALUES(?,?)", (pid, json.dumps(terms, ensure_ascii=False)))
             if i % 500 == 0:
@@ -235,8 +242,23 @@ def compare(models):
     log("비교 결과:", path)
 
 
+def add_new_bios(m, res):
+    """예전에 소개가 없던 배우 중 지금 TMDB 에 영어 소개가 생긴 배우."""
+    ids = [r[0] for r in m.execute("SELECT tmdb_id FROM actors WHERE biography_source='none'")]
+    tmdb_en(ids, res)
+    en = dict(res.execute("SELECT tmdb_id, text FROM en"))
+    new = [(pid, "새 소개") for pid in ids if T.clean(en.get(pid) or "")]
+    res.executemany("INSERT OR IGNORE INTO todo VALUES(?,?)", new)
+    res.commit()
+    log("소개 없던 배우 %d명 중 지금 영어 소개가 있는 배우 %d명" % (len(ids), len(new)))
+
+
 def plan(m, res, everything=False):
-    """번역할 배우: 보류 전부 + 기존 translategemma 번역 중 불량 (+ everything 이면 나머지 전부)."""
+    """번역할 배우: 보류 전부 + 기존 translategemma 번역 중 불량 (+ everything 이면 나머지 전부, 새로 생긴 소개)."""
+    if everything and not res.execute("SELECT COUNT(*) FROM todo WHERE reason='새 소개'").fetchone()[0]:
+        done = res.execute("SELECT COUNT(*) FROM todo").fetchone()[0]
+        if done:
+            add_new_bios(m, res)
     if res.execute("SELECT COUNT(*) FROM todo").fetchone()[0]:
         if everything:
             rest = [(r[0], "전체 재번역") for r in m.execute(
@@ -261,6 +283,9 @@ def plan(m, res, everything=False):
         todo += [(pid, "전체 재번역") for pid, _ in old if pid not in picked]
     res.executemany("INSERT OR REPLACE INTO todo VALUES(?,?)", todo)
     res.commit()
+    if everything:
+        add_new_bios(m, res)
+        todo = res.execute("SELECT tmdb_id, reason FROM todo").fetchall()
     count = {}
     for _, why in todo:
         count[why] = count.get(why, 0) + 1
@@ -277,40 +302,135 @@ def run(model, everything=False):
     ask = asker(model)
     left = [r[0] for r in res.execute(
         "SELECT tmdb_id FROM todo WHERE tmdb_id NOT IN (SELECT tmdb_id FROM bio WHERE model=? AND ok=1) "
-        "ORDER BY CASE reason WHEN '보류' THEN 0 WHEN '전체 재번역' THEN 2 ELSE 1 END, tmdb_id", (model,))]
+        "ORDER BY CASE reason WHEN '보류' THEN 0 WHEN '새 소개' THEN 1 WHEN '전체 재번역' THEN 3 ELSE 2 END, tmdb_id", (model,))]
     log("남은 배우", len(left), "(Ctrl+C 로 멈춰도 다음에 이어서)")
     keep_awake()
     start, fails = time.time(), 0
     for i, pid in enumerate(left, 1):
-        out = None
-        for attempt in range(5):
-            try:
-                on, _, out, sec = translate(pid, model, ask, m, res)
-                break
-            except KeyboardInterrupt:
-                raise
-            except Exception as e:
-                wait = 30 * (attempt + 1)
-                log("오류 (배우 %d, %d번째): %s — %d초 뒤 다시" % (pid, attempt + 1, str(e)[:150], wait))
-                time.sleep(wait)
-                revive()
-        else:
-            log("배우 %d 건너뜀 (계속 오류)" % pid)
+        r = safe(lambda: translate(pid, model, ask, m, res), pid)
+        out = r[2] if r else None
         fails += 0 if out else 1
         if i % 10 == 0 or i == len(left):
             per = (time.time() - start) / i
             log("%d / %d  실패 %d  평균 %.1f초  남은 시간 약 %.1f시간" % (i, len(left), fails, per,
                                                                  per * (len(left) - i) / 3600))
+    name_check(model, ask, m, res)
     open(os.path.join(HERE, "done.flag"), "w").write(time.strftime("%Y-%m-%d %H:%M"))
     log("전부 끝남")
     status()
 
 
+def safe(fn, pid):
+    """오류가 나면 간격을 늘려 5번 다시. 그래도 안 되면 None (다음 실행 때 다시)."""
+    for attempt in range(5):
+        try:
+            return fn()
+        except KeyboardInterrupt:
+            raise
+        except Exception as e:
+            wait = 30 * (attempt + 1)
+            log("오류 (배우 %d, %d번째): %s — %d초 뒤 다시" % (pid, attempt + 1, str(e)[:150], wait))
+            time.sleep(wait)
+            revive()
+    log("배우 %d 건너뜀 (계속 오류)" % pid)
+    return None
+
+
+NAME_MODEL = os.environ.get("NAME_MODEL", "gemma3:12b")
+NAME_PROMPT = ("You transliterate foreign actors' names into Korean Hangul for a Korean movie database. "
+               "Follow the official Korean loanword orthography (외래어 표기법) for the person's language, and use "
+               "the spelling Korean media commonly use if one exists. Keep initials as Latin letters (e.g. 'D.'). "
+               "Answer with the Korean name only, on one line.\n\nName: %s\nBirthplace: %s\nOther names: %s")
+
+
+def norm(name):
+    return re.sub(r"[\s\-·・.,'‧]", "", name or "")
+
+
+def wikidata_labels(m, res):
+    """위키데이터의 한국어 이름표와 한국어 위키백과 문서 제목."""
+    have = {r[0] for r in res.execute("SELECT tmdb_id FROM wiki")}
+    rows = [(pid, q) for pid, q in m.execute("SELECT tmdb_id, wikidata_id FROM actors WHERE wikidata_id LIKE 'Q%'")
+            if pid not in have]
+    log("위키데이터 이름 받기", len(rows))
+    for k in range(0, len(rows), 50):
+        part = rows[k:k + 50]
+        q = urllib.parse.urlencode({"action": "wbgetentities", "ids": "|".join(x[1] for x in part),
+                                    "props": "labels|sitelinks", "languages": "ko", "sitefilter": "kowiki",
+                                    "format": "json"})
+        try:
+            ent = http("https://www.wikidata.org/w/api.php?" + q, timeout=60).get("entities", {})
+        except Exception as e:
+            log("위키데이터 실패 (다음에 다시):", str(e)[:100])
+            time.sleep(10)
+            continue
+        for pid, qid in part:
+            e = ent.get(qid, {})
+            res.execute("INSERT OR REPLACE INTO wiki VALUES(?,?,?)", (
+                pid, e.get("labels", {}).get("ko", {}).get("value", ""),
+                e.get("sitelinks", {}).get("kowiki", {}).get("title", "")))
+        if k % 2500 == 0:
+            res.commit()
+        time.sleep(0.2)
+    res.commit()
+
+
+def name_check(model, ask, m, res):
+    """한글 이름 점검 자료. DB 는 바꾸지 않는다 (소개에 DB 이름이 그대로 들어가 있어 나중에 이름만 고칠 수 있다).
+    DB 이름이 위키데이터·한국어 위키백과·TMDB 다른 이름 중 하나와 같으면 확인된 것으로 보고,
+    아니면 NAME_MODEL 에게 외래어 표기법으로 옮기게 해 저장한다."""
+    tmdb_en([r[0] for r in m.execute("SELECT tmdb_id FROM actors")], res)
+    wikidata_labels(m, res)
+    info = {pid: json.loads(a) for pid, a in res.execute("SELECT tmdb_id, names FROM aka")}
+    wiki = {pid: (l, w) for pid, l, w in res.execute("SELECT tmdb_id, label, kowiki FROM wiki")}
+    done = {r[0] for r in res.execute("SELECT tmdb_id FROM names WHERE model=?", (NAME_MODEL,))}
+    left, ok = [], 0
+    for pid, on, ko in m.execute("SELECT tmdb_id, original_name, korean_name FROM actors"):
+        d = info.get(pid, {})
+        aka = d.get("aka", []) if isinstance(d, dict) else d
+        known = {norm(a) for a in aka if re.search("[가-힣]", a)}
+        known |= {norm(re.sub(r"\s*\(.*\)$", "", x)) for x in wiki.get(pid, ()) if x}
+        if norm(ko) in known:
+            ok += 1
+        elif on and pid not in done:
+            left.append((pid, on, d.get("birth", "") if isinstance(d, dict) else "",
+                         ", ".join(a for a in aka if not re.search("[가-힣]", a))[:200]))
+    log("이름: 확인됨 %d, 모델로 점검 %d" % (ok, len(left)))
+    if not left:
+        return
+    ensure(NAME_MODEL)
+    for i, (pid, on, birth, other) in enumerate(left, 1):
+        def one():
+            for temperature in (0, 0.3, 0.6):
+                body = {"model": NAME_MODEL, "stream": False, "think": False,
+                        "messages": [{"role": "user", "content": NAME_PROMPT % (on, birth or "-", other or "-")}],
+                        "options": {"temperature": temperature, "num_ctx": 1024, "num_predict": 40}}
+                out = http(OLLAMA + "/api/chat", body, timeout=300)["message"]["content"]
+                out = re.sub(r"<think>.*?</think>", "", out, flags=re.S).strip().strip('"*').splitlines()
+                out = out[0].strip() if out else ""
+                if out and re.fullmatch(r"[가-힣A-Z. \-·]+", out) and re.search("[가-힣]", out):
+                    return out
+            return ""
+        out = safe(one, pid)
+        if out is None:
+            continue
+        res.execute("INSERT OR REPLACE INTO names VALUES(?,?,?)", (pid, NAME_MODEL, out))
+        if i % 200 == 0 or i == len(left):
+            res.commit()
+            log("이름 %d / %d" % (i, len(left)))
+    res.commit()
+
+
 def status():
     res = results()
     log("번역할 배우", res.execute("SELECT COUNT(*) FROM todo").fetchone()[0])
+    for reason, n in res.execute("SELECT reason, COUNT(*) FROM todo GROUP BY reason"):
+        log("  %s %d" % (reason, n))
     for model, ok, bad, sec in res.execute("SELECT model, SUM(ok), SUM(1-ok), AVG(sec) FROM bio GROUP BY model"):
         log("  %s: 성공 %d, 실패 %d, 평균 %.1f초" % (model, ok, bad, sec))
+    log("  위키데이터 이름", res.execute("SELECT COUNT(*) FROM wiki").fetchone()[0])
+    for model, n in res.execute("SELECT model, COUNT(*) FROM names GROUP BY model"):
+        log("  %s: 이름 점검 %d" % (model, n))
 
 
 def main():
