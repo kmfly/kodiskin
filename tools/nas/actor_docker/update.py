@@ -141,7 +141,7 @@ def ensure_model():
         ollama("/api/pull", {"model": model, "stream": False}, timeout=7200)
 
 
-def translate(text):
+def translate(text, temperature=0):
     prompt = ("You are a professional English (en) to Korean (ko) translator. Your goal is to accurately convey "
               "the meaning and nuances of the original English text while adhering to Korean grammar, vocabulary, "
               "and cultural sensitivities.\nProduce only the Korean translation, without any additional "
@@ -149,7 +149,7 @@ def translate(text):
     try:
         r = ollama("/api/chat", {"model": ENV("TRANSLATE_MODEL", "translategemma:4b"), "stream": False,
                                  "messages": [{"role": "user", "content": prompt}],
-                                 "options": {"temperature": 0, "num_ctx": 4096, "num_predict": 1500}},
+                                 "options": {"temperature": temperature, "num_ctx": 4096, "num_predict": 1500}},
                    timeout=1800)
     except Exception as e:
         raise Unavailable("번역기 오류: %s" % e)
@@ -271,7 +271,7 @@ def collect_popular(st, master, known):
 def fill_bios(st, master):
     """번역이 미뤄졌던(deferred) 배우 소개를 채운다."""
     limit = int(ENV("BIO_PER_RUN", "100"))
-    rows = master.execute("SELECT tmdb_id FROM actors WHERE biography_source='deferred' LIMIT ?",
+    rows = master.execute("SELECT tmdb_id FROM actors WHERE biography_source='deferred' ORDER BY RANDOM() LIMIT ?",
                           (limit,)).fetchall()
     done = 0
     for (pid,) in rows:
@@ -281,8 +281,11 @@ def fill_bios(st, master):
             if not HANGUL.search(bio):
                 text = str(tmdb("/person/%s" % pid, language="en-US").get("biography") or "").strip()
                 bio, source = (translate(text[:2500]), "tmdb_en_translategemma") if text else ("", "none")
-                if not HANGUL.search(bio):
-                    bio, source = "", "none"
+                if text and not HANGUL.search(bio):
+                    bio = translate(text[:2500], temperature=0.4)
+                if text and not HANGUL.search(bio):
+                    log("번역 실패, 다음에 다시:", pid)
+                    continue
         except Unavailable as e:
             log("소개 번역 중단 (다음에 이어서):", e)
             break
