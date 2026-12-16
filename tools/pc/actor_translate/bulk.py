@@ -65,6 +65,7 @@ def results():
     db = sqlite3.connect(RESULTS)
     db.executescript("""
         CREATE TABLE IF NOT EXISTS en(tmdb_id INTEGER PRIMARY KEY, text TEXT);
+        CREATE TABLE IF NOT EXISTS terms(tmdb_id INTEGER PRIMARY KEY, map TEXT);
         CREATE TABLE IF NOT EXISTS todo(tmdb_id INTEGER PRIMARY KEY, reason TEXT);
         CREATE TABLE IF NOT EXISTS bio(tmdb_id INTEGER, model TEXT, ko TEXT, ok INTEGER, sec REAL,
                                        at TEXT, PRIMARY KEY(tmdb_id, model));""")
@@ -74,34 +75,57 @@ def results():
 KEY = []
 
 
+def tmdb_get(path, lang):
+    for n in range(4):
+        try:
+            q = urllib.parse.urlencode({"language": lang, "api_key": KEY[0]})
+            return http("https://api.themoviedb.org/3%s?%s" % (path, q))
+        except urllib.error.HTTPError as e:
+            if e.code == 401:
+                raise SystemExit("TMDB 키가 틀렸습니다")
+            if e.code == 404:
+                return {}
+        except Exception:
+            pass
+        time.sleep(2 * (n + 1))
+    return None
+
+
+def credit_terms(pid):
+    """출연작의 영어 제목 → TMDB 한국어 제목."""
+    en, ko = tmdb_get("/person/%d/combined_credits" % pid, "en-US"), tmdb_get("/person/%d/combined_credits" % pid, "ko-KR")
+    if en is None or ko is None:
+        return None
+    kot = {}
+    for c in ko.get("cast", []) + ko.get("crew", []):
+        kot[(c.get("media_type"), c.get("id"))] = c.get("title") or c.get("name") or ""
+    out = {}
+    for c in en.get("cast", []) + en.get("crew", []):
+        e = (c.get("title") or c.get("name") or "").strip()
+        k = kot.get((c.get("media_type"), c.get("id")), "").strip()
+        if len(e) >= 4 and k and k != e and re.search("[가-힣]", k):
+            out[e] = k
+    return out
+
+
 def tmdb_en(ids, res):
-    have = {r[0] for r in res.execute("SELECT tmdb_id FROM en")}
+    have = {r[0] for r in res.execute("SELECT tmdb_id FROM en WHERE tmdb_id IN (SELECT tmdb_id FROM terms)")}
     need = [i for i in ids if i not in have]
     if not need:
         return
     if not KEY:
         KEY.append(os.environ.get("TMDB_API_KEY") or getpass.getpass("TMDB API 키 (화면에 안 보임): ").strip())
-    log("TMDB 영어 소개 받기", len(need))
+    log("TMDB 영어 소개·출연작 제목 받기", len(need))
 
     def one(pid):
-        for n in range(4):
-            try:
-                q = urllib.parse.urlencode({"language": "en-US", "api_key": KEY[0]})
-                return pid, str(http("https://api.themoviedb.org/3/person/%d?%s" % (pid, q)).get("biography") or "")
-            except urllib.error.HTTPError as e:
-                if e.code == 401:
-                    raise SystemExit("TMDB 키가 틀렸습니다")
-                if e.code == 404:
-                    return pid, ""
-            except Exception:
-                pass
-            time.sleep(2 * (n + 1))
-        return pid, None
+        p = tmdb_get("/person/%d" % pid, "en-US")
+        return pid, (None if p is None else str(p.get("biography") or "")), credit_terms(pid)
 
     with ThreadPoolExecutor(8) as ex:
-        for i, (pid, text) in enumerate(ex.map(one, need), 1):
-            if text is not None:
+        for i, (pid, text, terms) in enumerate(ex.map(one, need), 1):
+            if text is not None and terms is not None:
                 res.execute("INSERT OR REPLACE INTO en VALUES(?,?)", (pid, text))
+                res.execute("INSERT OR REPLACE INTO terms VALUES(?,?)", (pid, json.dumps(terms, ensure_ascii=False)))
             if i % 500 == 0:
                 res.commit()
                 log("  %d / %d" % (i, len(need)))
@@ -131,8 +155,9 @@ def asker(model):
 def translate(pid, model, ask, m, res):
     en = res.execute("SELECT text FROM en WHERE tmdb_id=?", (pid,)).fetchone()
     on, ko = m.execute("SELECT original_name, korean_name FROM actors WHERE tmdb_id=?", (pid,)).fetchone()
+    terms = res.execute("SELECT map FROM terms WHERE tmdb_id=?", (pid,)).fetchone()
     t = time.time()
-    out = T.translate_bio(en[0] if en else "", ask, on, ko)
+    out = T.translate_bio(en[0] if en else "", ask, on, ko, json.loads(terms[0]) if terms else {})
     sec = time.time() - t
     res.execute("INSERT OR REPLACE INTO bio VALUES(?,?,?,?,?,datetime('now'))",
                 (pid, model, out or "", 1 if out else 0, sec))
