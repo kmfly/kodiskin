@@ -3,6 +3,7 @@
     python bulk.py compare 모델1 모델2 ...   같은 배우 10명을 모델마다 번역해 compare.html 로 비교
     python bulk.py run 모델                   보류 + 불량 번역을 모두 번역 (중단해도 이어서)
     python bulk.py run 모델 --all             위 것을 먼저 하고, 나머지 기존 번역도 전부 다시
+    python bulk.py finish 모델                실패한 소개 재번역, 빠진 위키데이터 보충, 모델의 이름 후보 추가
     python bulk.py status                     진행 상황
 
 TMDB 키는 같은 폴더의 tmdb_key.txt, 환경변수 TMDB_API_KEY, 실행 때 입력 순으로 찾는다.
@@ -31,9 +32,12 @@ def log(*a):
     print(time.strftime("%H:%M:%S"), *a, flush=True)
 
 
+UA = "PKM-actor-db/1.0 (https://github.com/kmfly/kodiskin)"
+
+
 def http(url, data=None, timeout=120):
     req = urllib.request.Request(url, data=json.dumps(data).encode() if data is not None else None,
-                                 headers={"User-Agent": "pkm-actor-translate", "Content-Type": "application/json"})
+                                 headers={"User-Agent": UA, "Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         body = r.read()
     return body if url.endswith(".db") else json.loads(body.decode("utf-8"))
@@ -360,11 +364,16 @@ def wikidata_labels(m, res):
         q = urllib.parse.urlencode({"action": "wbgetentities", "ids": "|".join(x[1] for x in part),
                                     "props": "labels|sitelinks", "languages": "ko", "sitefilter": "kowiki",
                                     "format": "json"})
-        try:
-            ent = http("https://www.wikidata.org/w/api.php?" + q, timeout=60).get("entities", {})
-        except Exception as e:
-            log("위키데이터 실패 (다음에 다시):", str(e)[:100])
-            time.sleep(10)
+        ent = None
+        for n in range(8):
+            try:
+                ent = http("https://www.wikidata.org/w/api.php?" + q, timeout=60).get("entities", {})
+                break
+            except Exception as e:
+                wait = 60 * (n + 1) if "429" in str(e) else 10
+                log("위키데이터 실패, %d초 뒤 다시: %s" % (wait, str(e)[:80]))
+                time.sleep(wait)
+        if ent is None:
             continue
         for pid, qid in part:
             e = ent.get(qid, {})
@@ -373,7 +382,8 @@ def wikidata_labels(m, res):
                 e.get("sitelinks", {}).get("kowiki", {}).get("title", "")))
         if k % 2500 == 0:
             res.commit()
-        time.sleep(0.2)
+            log("  위키데이터 %d / %d" % (k, len(rows)))
+        time.sleep(1.5)
     res.commit()
 
 
@@ -423,6 +433,45 @@ def name_check(model, ask, m, res):
     res.commit()
 
 
+def finish(model):
+    """밤 작업 뒤 마무리: 실패 소개 재번역 → 빠진 위키데이터 → 이름 후보 두 번째 모델."""
+    gpu()
+    revive()
+    keep_awake()
+    m, res = master(), results()
+    ensure(model)
+    ask = asker(model)
+    fails = [r[0] for r in res.execute("SELECT tmdb_id FROM bio WHERE model=? AND ok=0", (model,))]
+    log("실패한 소개 다시 (더 잘게 나눔)", len(fails))
+    T.CHUNK = 300
+    fixed = 0
+    for i, pid in enumerate(fails, 1):
+        r = safe(lambda: translate(pid, model, ask, m, res), pid)
+        fixed += 1 if r and r[2] else 0
+        if i % 20 == 0 or i == len(fails):
+            log("  %d / %d, 성공 %d" % (i, len(fails), fixed))
+    T.CHUNK = 700
+    wikidata_labels(m, res)
+    left = [(p, on) for p, on in m.execute("SELECT tmdb_id, original_name FROM actors")
+            if res.execute("SELECT 1 FROM names WHERE tmdb_id=? AND model=?", (p, NAME_MODEL)).fetchone()
+            and not res.execute("SELECT 1 FROM names WHERE tmdb_id=? AND model=?", (p, model)).fetchone()]
+    log("이름 후보 (%s)" % model, len(left))
+    for i, (pid, on) in enumerate(left, 1):
+        out = safe(lambda: ask(on, 0), pid)
+        if out is None:
+            continue
+        out = out.strip().strip('"*').splitlines()
+        out = out[0].strip() if out else ""
+        res.execute("INSERT OR REPLACE INTO names VALUES(?,?,?)", (pid, model, out))
+        if i % 200 == 0 or i == len(left):
+            res.commit()
+            log("이름 %d / %d" % (i, len(left)))
+    res.commit()
+    open(os.path.join(HERE, "finish.flag"), "w").write(time.strftime("%Y-%m-%d %H:%M"))
+    log("마무리 끝남")
+    status()
+
+
 def status():
     res = results()
     log("번역할 배우", res.execute("SELECT COUNT(*) FROM todo").fetchone()[0])
@@ -441,6 +490,8 @@ def main():
         compare(a[1:])
     elif a[:1] == ["run"] and len(a) in (2, 3) and a[2:] in ([], ["--all"]):
         run(a[1], a[2:] == ["--all"])
+    elif a[:1] == ["finish"] and len(a) == 2:
+        finish(a[1])
     elif a[:1] == ["status"]:
         status()
     else:
