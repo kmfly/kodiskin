@@ -26,13 +26,19 @@ clear_stale() {
 }
 
 mount_ok() {
-    # 폴더가 보이고, 안의 파일 하나를 실제로 1MB 읽을 수 있어야 정상
+    # 폴더가 보이고, 첫 항목을 따라 내려가 만난 파일을 실제로 읽을 수 있어야 정상 (전체를 뒤지지 않음)
     grep -q " $MNT " /proc/mounts || return 1
-    [ -n "$(timeout 30 ls -A "$MNT" 2>/dev/null)" ] || return 1
-    local f
-    f=$(timeout 60 find "$MNT" -maxdepth 4 -type f -size +1M 2>/dev/null | head -1)
-    [ -n "$f" ] || return 1
-    [ "$(timeout 60 head -c 1048576 "$f" 2>/dev/null | wc -c)" -ge 1048576 ]
+    local d=$MNT e
+    for i in $(seq 10); do
+        e=$(timeout 20 ls -1 "$d" 2>/dev/null | head -1)
+        [ -n "$e" ] || return 1
+        d="$d/$e"
+        if [ -f "$d" ]; then
+            [ "$(timeout 60 head -c 1048576 "$d" 2>/dev/null | wc -c)" -gt 0 ]
+            return
+        fi
+    done
+    return 1
 }
 
 plex_ready() {
