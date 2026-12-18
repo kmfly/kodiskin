@@ -1,0 +1,127 @@
+#!/bin/bash
+# 오라클 Plex + rclone(gds2) 안전하게 멈추기/켜기. 번역 작업 전후에 쓴다.
+#   sudo bash media_ctl.sh status
+#   sudo bash media_ctl.sh stop        Plex → gds2 순서로 멈추고 끊긴 연결 흔적 정리. 원래 상태 기억
+#   sudo bash media_ctl.sh start       흔적 정리 → gds2 → 폴더·파일 읽기 확인 → (원래 켜져 있었으면) Plex
+#   sudo bash media_ctl.sh test 5      멈추기/켜기를 5번 반복 시험 (Plex 포함), 끝나면 원래 상태로
+set -u
+GDS=${GDS_CONTAINER:-gds2}
+MNT=${GDS_MOUNT:-/mnt/gds2}
+STATE=${MEDIA_STATE:-/opt/pkm-translator/media_state}
+PLEX=$(systemctl list-unit-files 2>/dev/null | awk '/plexmediaserver/ {print $1; exit}')
+mkdir -p "$(dirname "$STATE")"
+
+say() { echo "$(date +%T) $*"; }
+plex_on() { [ -n "$PLEX" ] && systemctl is-active --quiet "$PLEX"; }
+gds_on() { [ "$(docker inspect -f '{{.State.Running}}' "$GDS" 2>/dev/null)" = "true" ]; }
+gds_health() { docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$GDS" 2>/dev/null; }
+
+clear_stale() {
+    # 끊긴 연결 흔적(Transport endpoint is not connected 등)을 지운다. 정상 마운트가 없을 때만.
+    if ! timeout 10 ls "$MNT" >/dev/null 2>&1 || grep -q " $MNT " /proc/mounts; then
+        if ! gds_on; then
+            umount -l "$MNT" 2>/dev/null; fusermount -uz "$MNT" 2>/dev/null; fusermount3 -uz "$MNT" 2>/dev/null
+        fi
+    fi
+}
+
+mount_ok() {
+    # 폴더가 보이고, 안의 파일 하나를 실제로 1MB 읽을 수 있어야 정상
+    grep -q " $MNT " /proc/mounts || return 1
+    [ -n "$(timeout 30 ls -A "$MNT" 2>/dev/null)" ] || return 1
+    local f
+    f=$(timeout 60 find "$MNT" -maxdepth 4 -type f -size +1M 2>/dev/null | head -1)
+    [ -n "$f" ] || return 1
+    [ "$(timeout 60 head -c 1048576 "$f" 2>/dev/null | wc -c)" -ge 1048576 ]
+}
+
+plex_ready() {
+    for i in $(seq 60); do
+        curl -s -m 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:32400/identity | grep -q 200 && return 0
+        sleep 2
+    done
+    return 1
+}
+
+do_stop() {
+    if [ ! -f "$STATE" ]; then
+        echo "plex=$(plex_on && echo 1 || echo 0) gds=$(gds_on && echo 1 || echo 0)" > "$STATE"
+    fi
+    say "원래 상태 기억: $(cat "$STATE")"
+    if plex_on; then systemctl stop "$PLEX"; say "Plex 멈춤"; fi
+    for i in $(seq 30); do plex_on || break; sleep 1; done
+    if gds_on; then docker stop -t 60 "$GDS" >/dev/null; say "gds2 멈춤"; fi
+    clear_stale
+    grep -q " $MNT " /proc/mounts && { say "경고: 마운트가 아직 남아 있음"; return 1; }
+    say "멈추기 끝 (마운트 흔적 없음)"
+}
+
+do_start() {
+    # 인자 force_plex=1 이면 원래 상태와 상관없이 Plex 도 켠다 (시험용)
+    local want_plex=0 want_gds=1
+    [ -f "$STATE" ] && . <(tr ' ' '\n' < "$STATE") && want_plex=${plex:-0} && want_gds=${gds:-1}
+    [ "${1:-0}" = "1" ] && want_plex=1 && want_gds=1
+    if [ "$want_gds" = "1" ]; then
+        local ok=0
+        for try in 1 2 3; do
+            clear_stale
+            gds_on || docker start "$GDS" >/dev/null 2>&1 || say "gds2 켜기 오류 (시도 $try)"
+            for i in $(seq 60); do
+                [ "$(gds_health)" = "healthy" ] || [ "$(gds_health)" = "none" ] && mount_ok && { ok=1; break; }
+                sleep 2
+            done
+            [ $ok = 1 ] && break
+            say "gds2 확인 실패, 다시 (시도 $try)"; docker stop -t 30 "$GDS" >/dev/null 2>&1
+        done
+        if [ $ok != 1 ]; then
+            say "실패: gds2 가 정상으로 켜지지 않음 → Plex 는 켜지 않음"
+            return 1
+        fi
+        say "gds2 정상 (상태 $(gds_health), 파일 읽기 확인)"
+    fi
+    if [ "$want_plex" = "1" ] && [ -n "$PLEX" ]; then
+        systemctl start "$PLEX"
+        if plex_ready; then say "Plex 정상 (응답 확인)"; else say "실패: Plex 응답 없음"; return 1; fi
+    else
+        say "Plex 는 원래 꺼져 있어서 켜지 않음"
+    fi
+    rm -f "$STATE"
+}
+
+do_status() {
+    echo "Plex: $(plex_on && echo 켜짐 || echo 꺼짐)  gds2: $(gds_on && echo "켜짐($(gds_health))" || echo 꺼짐)"
+    echo "마운트: $(grep -q " $MNT " /proc/mounts && echo 있음 || echo 없음), 읽기: $(mount_ok && echo 정상 || echo 안 됨)"
+    free -h | head -2
+}
+
+case "${1:-status}" in
+    status) do_status ;;
+    stop) do_stop ;;
+    start) do_start ;;
+    test)
+        N=${2:-5}; ORIG="plex=$(plex_on && echo 1 || echo 0) gds=$(gds_on && echo 1 || echo 0)"
+        say "시험 시작: $N번 반복, 원래 상태 $ORIG"
+        pass=0
+        for n in $(seq "$N"); do
+            say "===== $n / $N"
+            rm -f "$STATE"; echo "plex=1 gds=1" > "$STATE"
+            # 홀수 번째는 정리 없이 gds2 만 거칠게 멈춰 아까 같은 '끊긴 흔적'을 일부러 만든다
+            if [ $((n % 2)) = 1 ]; then
+                plex_on && systemctl stop "$PLEX"; docker stop -t 60 "$GDS" >/dev/null; say "정리 없이 멈춤 (흔적 남김)"
+            else
+                do_stop
+            fi
+            sleep 5
+            t0=$(date +%s)
+            if do_start 1; then pass=$((pass + 1)); say "통과 ($(( $(date +%s) - t0 ))초)"; else say "실패"; break; fi
+        done
+        say "결과: $pass / $N 통과"
+        # 원래 상태로
+        echo "$ORIG" > "$STATE"
+        case "$ORIG" in *plex=0*) plex_on && systemctl stop "$PLEX" && say "원래대로 Plex 끔" ;; esac
+        case "$ORIG" in *gds=0*) docker stop -t 60 "$GDS" >/dev/null && clear_stale && say "원래대로 gds2 끔" ;; esac
+        rm -f "$STATE"
+        do_status
+        [ "$pass" = "$N" ] ;;
+    *) echo "사용법: $0 status|stop|start|test [횟수]"; exit 2 ;;
+esac
