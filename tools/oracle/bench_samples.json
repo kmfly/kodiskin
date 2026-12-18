@@ -1,0 +1,17 @@
+{
+ "prompt": "You are a professional English (en) to Korean (ko) translator. Your goal is to accurately convey the meaning and nuances of the original English text while adhering to Korean grammar, vocabulary, and cultural sensitivities.\nProduce only the Korean translation, without any additional explanations or commentary. Please translate the following English text into Korean:\n\n\n",
+ "samples": [
+  [
+   "Arno Frisch",
+   "Arno Frisch (born November 13, 1975) is an Austrian actor. He has had central roles in two films by Michael Haneke, namely, Benny's Video and Funny Games."
+  ],
+  [
+   "Stephen Lobo",
+   "Stephen Lobo (born November 22, 1973 in Toronto, Ontario) is a Canadian actor, best known for his roles in the television series Arctic Air, Godiva's, Painkiller Jane, Falcon Beach, Little Mosque on the Prairie and Continuum. In 2011 he appeared in Mike Clattenburg's film Afghan Luke."
+  ],
+  [
+   "Pierce Brosnan",
+   "After leaving school at 16, Brosnan began training in commercial illustration, but trained at the Drama Centre in London for three years. Following a stage acting career he rose to popularity in the television series Remington Steele (1982–87). After Remington Steele, Brosnan took the lead in many films such as Dante's Peak and The Thomas Crown Affair. In 1995, he became the fifth actor to portray secret agent James Bond in the official film series, starring in four films between 1995 and 2002. He also provided his voice and likeness to Bond in the 2004 video game James Bond 007: Everything or Nothing."
+  ]
+ ]
+}
