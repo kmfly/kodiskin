@@ -4,3 +4,12 @@ __pycache__/
 build/
 dist/
 *.spec
+
+# 집 PC 배우 번역 도구 로컬 파일 (키·작업 DB·입력 목록)
+tools/pc/actor_translate/tmdb_key.txt
+tools/pc/actor_translate/missing_actors.json
+tools/pc/actor_translate/*.db
+tools/pc/actor_translate/*.flag
+tools/pc/actor_translate/*.log
+tools/pc/actor_translate/compare.html
+tmdb_key.txt
