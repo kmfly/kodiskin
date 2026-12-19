@@ -45,13 +45,30 @@ def db():
         CREATE TABLE IF NOT EXISTS bio(tmdb_id INTEGER PRIMARY KEY, ko TEXT, ok INTEGER, sec REAL, at TEXT);""")
     if not d.execute("SELECT COUNT(*) FROM want").fetchone()[0]:
         if not os.path.isfile(INPUT):
-            raise SystemExit("missing_actors.json 이 이 폴더에 없습니다")
+            fetch_input()
         rows = json.load(open(INPUT, encoding="utf-8"))
         d.executemany("INSERT OR IGNORE INTO want VALUES(?,?,?,?)",
                       [(r["name"], r["count"], r.get("thumb") or "", json.dumps(r["works"], ensure_ascii=False))
                        for r in rows if re.search("[A-Za-z]{2}", r["name"])])
         d.commit()
     return d
+
+
+# missing_actors.json (2.5MB) 은 저장소에서 뺐다. 없으면 올렸던 커밋에서 한 번 받는다.
+INPUT_URL = ("https://raw.githubusercontent.com/kmfly/kodiskin/f09626d/"
+             "tools/pc/actor_translate/missing_actors.json")
+
+
+def fetch_input():
+    import urllib.request
+    print("missing_actors.json 받는 중...")
+    try:
+        data = urllib.request.urlopen(INPUT_URL, timeout=120).read()
+        json.loads(data.decode("utf-8"))
+    except Exception as e:
+        raise SystemExit("missing_actors.json 을 받지 못했습니다: %s" % e)
+    with open(INPUT, "wb") as f:
+        f.write(data)
 
 
 def key():

@@ -27,18 +27,18 @@
 | 항목 | 값 |
 |---|---|
 | 서버 | 오라클 클라우드 춘천 리전, `instance-ubuntu` |
-| 공인 IP | 146.56.136.73 (Plex 웹: `http://146.56.136.73:32400/web`) |
-| Tailscale | 100.115.143.96 |
+| 공인 IP | 저장소에 적지 않음 (KM 에게 확인). Plex 웹: `http://<공인 IP>:32400/web` |
+| Tailscale | 저장소에 적지 않음 (KM 에게 확인) |
 | 사양 | Ampere A1 2 OCPU / 12GB (무료 한도가 2026-06 부터 2/12 로 줄어 이미 최대), 디스크 여유 약 40GB |
 | 계정 | ubuntu (sudo) |
 | Plex | systemd `plexmediaserver.service` |
 | rclone | docker 컨테이너 `gds2` (구글 드라이브 → `/mnt/gds2`, Plex 미디어용). 메모리 약 4.6GB 사용 |
 | 과금 | 무료 한도 안. 한도를 넘는 인스턴스/블록 스토리지를 새로 만들지 말 것 |
 
-- 오라클 서버는 둘이다. 이 작업은 **146.56.136.73** 에서 한다. 144.24.83.209 는 다른 용도(인스턴스 생성 문제로 다른 계정에서 작업 중) — 건드리지 말 것.
+- 오라클 서버는 둘이다. 이 작업은 **작업 서버(위 공인 IP)** 에서 한다. <다른 서버> 는 다른 용도(인스턴스 생성 문제로 다른 계정에서 작업 중) — 건드리지 말 것.
 
 ### 접속 방법
-- 이전 세션(Claude)은 KM 의 랩탑 브리지 VM 에 둔 키로 접속했다: `~/.pkmssh/id`, 래퍼 `~/.pkmssh/o` (= `ssh -i ~/.pkmssh/id ubuntu@146.56.136.73`). 오라클 ubuntu 계정 `~/.ssh/authorized_keys` 에 `claude-pkm` 이라는 이름으로 등록돼 있다.
+- 이전 세션(Claude)은 KM 의 랩탑 브리지 VM 에 둔 키로 접속했다: `~/.pkmssh/id`, 래퍼 `~/.pkmssh/o` (= `ssh -i ~/.pkmssh/id ubuntu@<공인 IP>`). 오라클 ubuntu 계정 `~/.ssh/authorized_keys` 에 `claude-pkm` 이라는 이름으로 등록돼 있다.
 - **다른 계정에서는 이 키를 쓸 수 없다.** 새로 접속하려면:
   1. 작업하는 쪽에서 키를 새로 만든다: `ssh-keygen -t ed25519 -C claude-pkm2 -f ~/.ssh/pkm_oracle`
   2. 공개키(`~/.ssh/pkm_oracle.pub` 한 줄)를 KM 에게 보여 주고, KM 이 오라클 쉘에서 `echo '그 한 줄' >> /home/ubuntu/.ssh/authorized_keys` 로 넣는다. (2026-12-18 에 KM 이 설명 문구를 그대로 붙여 넣은 적이 있으니, 실제 키 한 줄인지 확인 후 넣게 할 것)
@@ -57,7 +57,7 @@
 ### 저장소 (`kmfly/kodiskin`, 공개)
 | 경로 | 내용 |
 |---|---|
-| `tools/nas/actor_docker/` | NAS 용 배우 갱신 Docker. `update.py`(수집·번역·게시), `translator.py`(번역 품질 검사), `actor_name_fix.py`(게시 직전 이름 검사 R608), `actor_name_overrides.json`, `docker-compose.yml`, `env.example`, `README.md`. 가짜 응답으로만 시험됨, 실제 서버에서는 미확인 |
+| `tools/nas/actor_docker/` | NAS 용 배우 갱신 Docker. `update.py`(수집·번역·게시), `actor_name_fix.py`(게시 직전 이름 검사 R608), `actor_name_overrides.json`, `docker-compose.yml`, `env.example`, `README.md`. 가짜 응답으로만 시험됨, 실제 서버에서는 미확인 |
 | `tools/oracle/media_ctl.sh` | 오라클 Plex + rclone(gds2) 안전하게 멈추기/켜기. `status / stop / start / test N`. 2026-12-18 오라클에서 5/5 통과 |
 | `tools/oracle/bench.sh`, `bench_samples.json` | 오라클 번역 속도 실측 스크립트 (끝나면 자동 복구) |
 | `tools/pc/actor_translate/` | 집 PC(RTX 5070) 일괄 번역 도구 `bulk.py` (compare/run/finish/status), `run_night.ps1`(밤샘 자동 재시작), `run_after.ps1` |
@@ -117,7 +117,7 @@
       - `update.py --collect-only` (새로 추가: 수집·TMDB·이름까지, 번역은 보류로 남김) — Plex 켜진 상태
       - `media_ctl.sh stop` → `docker compose up -d ollama` → `update.py --translate-only` → `docker compose stop ollama` → `media_ctl.sh start`
       - `update.py --publish-if-due`
-   2. **번역기 교체**: `update.py` 의 `translate()` 가 아직 단순 호출이다. `translator.py`(조각 나눔·검사·재시도·문장 단위 재시도·이름 치환)를 연결하고, `tools/oracle/r788_reference/ipafix.py` 의 `strip_ipa` 를 번역 전 정리에 넣는다 (집 PC 판 `tools/pc/actor_translate/translator.py` 에는 이미 들어 있다 — 그 파일을 기준으로 맞출 것). TMDB 출연작 영어 제목 → 한국어 제목 치환(R788b)도 집 PC 판에 있다.
+   2. **번역기 교체**: `update.py` 의 `translate()` 가 아직 단순 호출이다. `tools/pc/actor_translate/translator.py`(조각 나눔·검사·재시도·문장 단위 재시도·이름 치환, 같은 파일 하나만 둠 — Docker 에 넣을 때 복사)를 연결하고, `tools/oracle/r788_reference/ipafix.py` 의 `strip_ipa` 를 번역 전 정리에 넣는다 (집 PC 판 `tools/pc/actor_translate/translator.py` 에는 이미 들어 있다 — 그 파일을 기준으로 맞출 것). TMDB 출연작 영어 제목 → 한국어 제목 치환(R788b)도 집 PC 판에 있다.
    3. **메모리 상한**: ollama 컨테이너 `mem_limit: 10g`, `OLLAMA_NUM_PARALLEL=1`, `OLLAMA_MAX_LOADED_MODELS=1`, `num_ctx 2048`. 번역이 끝나면 컨테이너를 내린다 (평소엔 꺼져 있는 게 정상).
    4. **이름 규칙**: 새 배우 이름은 R788 규칙을 따른다 (`r788_reference/decide.py` 참고).
       - 순서: 위키데이터 한국어 라벨·한국어 위키 제목 → TMDB ko-KR 이름 → (근거가 없을 때만) 모델 표기.
