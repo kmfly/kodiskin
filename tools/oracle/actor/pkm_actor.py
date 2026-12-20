@@ -298,7 +298,11 @@ def merge_into(m, d):
     have = {r[0]: r[1] for r in m.execute("SELECT tmdb_id, match_method FROM actors")}
     want = {r[0]: r[1] for r in d.execute("SELECT name, count FROM want")}
     names = {r[0]: r[1] for r in d.execute("SELECT tmdb_id, ko FROM names")}
-    pick = {r[0]: r[1] for r in d.execute("SELECT tmdb_id, pick FROM names2 WHERE how IN ('judge_tg','judge_new')")}
+    pick = {}
+    for tid_, p_ in d.execute("SELECT tmdb_id, pick FROM names2 WHERE how IN ('judge_tg','judge_new')"):
+        p_ = re.sub(r"[\s.。,\"'“”‘’`]+$", "", re.sub(r"^[\s\"'“”‘’`]+", "", str(p_ or "")))
+        if p_ and re.fullmatch(r"[가-힣]+(?: [가-힣]+)*", p_):   # 한글 이름만 (설명·영문 섞이면 버림)
+            pick[tid_] = p_
     bios = {r[0]: (r[1], r[2]) for r in d.execute("SELECT tmdb_id, ko, ok FROM bio")}
     wiki = {r[0]: (r[1], r[2]) for r in d.execute("SELECT tmdb_id, label, kowiki FROM wiki")}
     stat = {"added": 0, "alias": 0, "bio_filled": 0}
@@ -316,7 +320,8 @@ def merge_into(m, d):
             alias(tid, name, "plex_name_r811")
             if str(have[tid] or "").startswith("plex_"):
                 # 두 번째 의견으로 이름이 바뀌었으면 (모델 이름 그대로일 때만) 고친다
-                if tid in pick and tid in names and name not in FIX:
+                if (tid in pick and tid in names and name not in FIX
+                        and len(pick[tid].split()) >= len(str(names[tid] or "").split())):   # 이름 일부를 빼먹은 판정은 안 씀
                     n_ = m.execute("UPDATE actors SET korean_name=?, updated_at=? WHERE tmdb_id=? AND korean_name=?",
                                    (pick[tid], str(int(time.time())), tid, names[tid])).rowcount
                     if n_:
