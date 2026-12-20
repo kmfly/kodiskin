@@ -1,12 +1,12 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-20T14:17:42Z",
+  "updated_at": "2026-12-20T23:53:45Z",
   "actor": {
-    "version": "2026-12-20T14:17:42Z",
+    "version": "2026-12-20T23:53:45Z",
     "filename": "actor_ko_master.db",
-    "size": 82329600,
-    "sha256": "efadd7538a4034b149218a9dc4df8cb8c26df53aef717e4f6137563aee189062",
-    "url": "https://raw.githubusercontent.com/kmfly/PKM-Ratings/4163ba1462f1813a9dbb6817a51b25aaca1dce8e/actor_ko_master.db",
+    "size": 86925312,
+    "sha256": "e2d8d024e336cd48b12a78b3bafc19b66c284bf8b65650456da17ce150f205ba",
+    "url": "https://raw.githubusercontent.com/kmfly/PKM-Ratings/c6aad641fa5276c1befcb39f0bcd865543253e9c/actor_ko_master.db",
     "actors": 38649
   }
 }
