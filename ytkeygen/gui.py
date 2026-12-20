@@ -201,7 +201,7 @@ class ApiError(RuntimeError):
 
 
 APP_NAME = 'Kodi Youtube 애드온용 API 키 자동생성기'
-APP_VERSION = '0.10'
+APP_VERSION = '0.11'
 LOG_FILENAME = 'kodiyoutube_debug.log'
 
 
@@ -818,6 +818,66 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
             except Exception as e:
                 self.debug_only_log(f'Browser launch failed ({ch}): {e}')
         raise RuntimeError('Chrome 또는 Edge 브라우저를 찾을 수 없습니다. 둘 중 하나를 설치해 주세요.')
+
+    def _auto_device_approve(self, code, log=None):
+        """v0.11: Kodi 로그인 코드를 이 프로그램의 브라우저(이미 구글 로그인된 전용 프로필)로 처리한다.
+        코드 입력 → 계속 → 계정 선택(키 만든 계정) → 계속/허용. 끝나면 True. 못 하면 False(수동으로)."""
+        say = log or (lambda m: None)
+        done_re = re.compile(r'기기가 연결|연결되었습니다|이제 기기로 돌아|You.{0,10}(may|can) now close|device is (now )?connected|앱을 승인|Success', re.I)
+        user_data_dir = self._profile_base()
+        try:
+            with sync_playwright() as p:
+                ctx = self._launch_browser(p, user_data_dir)
+                try:
+                    page = ctx.pages[0] if ctx.pages else ctx.new_page()
+                    page.set_default_timeout(15000)
+                    self._set_browser_visible(page, True)
+                    page.goto('https://www.google.com/device', wait_until='domcontentloaded')
+                    state = {}
+                    filled = False
+                    end = time.time() + 180
+                    while time.time() < end:
+                        time.sleep(1.2)
+                        try:
+                            body = page.inner_text('body', timeout=3000)
+                        except Exception:
+                            body = ''
+                        if done_re.search(body or ''):
+                            say('허용 완료')
+                            return True
+                        if self._handle_google_signin(page, state):
+                            continue
+                        if not filled:
+                            box = self._first_visible(page.locator('input[name="code"], input#code, input[type="text"]'))
+                            if box is not None:
+                                box.fill(code)
+                                filled = True
+                                say('코드를 넣었습니다')
+                                btn = self._first_visible(page.get_by_role('button', name=re.compile(r'^\s*(계속|다음|Continue|Next)\s*$', re.I)))
+                                if btn is not None:
+                                    btn.click()
+                                continue
+                        adv = self._first_visible(page.get_by_text(re.compile(r'^\s*(고급|Advanced)\s*$', re.I)))
+                        go = self._first_visible(page.get_by_text(re.compile(r'(으\)?로 이동|Go to .*\(unsafe\)', re.I)))
+                        if go is not None:      # 내가 만든 앱 '확인하지 않은 앱' 경고
+                            go.click()
+                            continue
+                        if adv is not None and 'unverified' in (page.url + body).lower() or (adv is not None and '확인하지 않은' in body):
+                            adv.click()
+                            continue
+                        btn = self._first_visible(page.get_by_role('button', name=re.compile(r'^\s*(허용|계속|Allow|Continue)\s*$', re.I)))
+                        if btn is not None:
+                            btn.click()
+                            say('허용을 눌렀습니다')
+                    return False
+                finally:
+                    try:
+                        ctx.close()
+                    except Exception:
+                        pass
+        except Exception:
+            self.debug_only_log('auto device approve:\n' + traceback.format_exc())
+            return False
 
     def _prep_profile(self, profile_dir):
         """R709: 'Chrome에 로그인하시겠습니까?' 말풍선은 브라우저 화면이라 자동으로 누를 수 없음.
@@ -2114,14 +2174,11 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
 
         def show_link(url, code, label=''):
             # v0.10: 코드가 오면 브라우저를 코드가 채워진 주소로 바로 연다 (복사·붙여넣기 없이 계정 선택 → 허용만)
-            base = url.split('?', 1)[0]
-            auto_url = base + '?user_code=' + urllib.parse.quote(code)
-            def _open_auto():
-                try:
-                    os.startfile(auto_url)
-                except Exception:
-                    webbrowser.open(auto_url)
-            threading.Thread(target=_open_auto, daemon=True).start()
+            def _auto():
+                ok = self._auto_device_approve(code, log=lambda m: self.log('[Kodi] ' + label + ' · ' + m))
+                if not ok:
+                    say('자동 허용을 못 했습니다. [이동] → 코드 [복사] → 붙여넣기 → 허용으로 해 주세요', '#FF8A80')
+            threading.Thread(target=_auto, daemon=True).start()
             def _a():
                 if not win.winfo_exists():
                     return
@@ -2158,9 +2215,9 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                 link_btn.configure(command=go_url)
                 own = not label.startswith('재생용')
                 guide_lbl.configure(text=('[%s]\n' % label if label else '') +
-                                    '브라우저가 열리면 [계속] → 계정 선택 → [허용]\n' +
-                                    ('("확인하지 않은 앱"이 나오면 [고급] → [이동])\n' if own else '') +
-                                    '브라우저가 안 열리면 [이동] → 코드 [복사] → 붙여넣기')
+                                    '프로그램 브라우저가 코드 입력·허용까지 자동으로 합니다.\n' +
+                                    '멈추면: [이동] → 코드 [복사] → 붙여넣기 → 계정 선택 → [허용]' +
+                                    ('\n("확인하지 않은 앱"이 나오면 [고급] → [이동])' if own else ''))
                 if not code_frame.winfo_ismapped():
                     code_frame.pack(pady=(8, 0))
                     link_frame.pack(pady=(8, 0))
