@@ -151,10 +151,20 @@ def collect(d):
     secs = [(i, n) for i, n in p.execute("SELECT id, name FROM library_sections WHERE section_type IN (1, 2)")
             if not skip.search(n or "")]
     log("  라이브러리 %d개: %s" % (len(secs), ", ".join(n for _, n in secs)))
+    # R812 (KM 12-20): 지금 있는 작품의 배우는 집 PC 일괄 작업(R811)이 맡았다. 오라클은 이 뒤로 새로 추가된
+    # 작품의 배우만 한다.  처음 실행하면 기준 시각만 정하고 아무것도 넣지 않는다.
+    newest = p.execute("SELECT MAX(added_at) FROM metadata_items WHERE metadata_type IN (1, 2)").fetchone()[0] or 0
+    base = int(meta(d, "plex_added_after") or 0)
+    if not base:
+        meta(d, "plex_added_after", newest)
+        log("1. 수집: 기준 시각을 정함 (%s). 이 뒤로 추가되는 작품만 본다" %
+            time.strftime("%Y-%m-%d %H:%M", time.localtime(newest)))
+        p.close()
+        return
     q = ("SELECT mi.metadata_type, mi.title, mi.original_title, mi.year, t.tag, t.user_thumb_url "
          "FROM taggings tg JOIN tags t ON t.id = tg.tag_id JOIN metadata_items mi ON mi.id = tg.metadata_item_id "
-         "WHERE t.tag_type = 6 AND mi.metadata_type IN (1, 2) AND mi.library_section_id IN (%s)"
-         % ",".join(str(i) for i, _ in secs))
+         "WHERE t.tag_type = 6 AND mi.metadata_type IN (1, 2) AND mi.library_section_id IN (%s) AND mi.added_at > %d"
+         % (",".join(str(i) for i, _ in secs), base))
     want, rows = {}, 0
     for mtype, title, orig, year, name, thumb in p.execute(q):
         rows += 1
@@ -169,10 +179,11 @@ def collect(d):
         if len(w["works"]) < 20:
             w["works"].append(["movie" if mtype == 1 else "tv", title or "", orig or "", int(year or 0), 1])
     p.close()
+    meta(d, "plex_added_after", newest)
     d.executemany("INSERT OR IGNORE INTO want VALUES(?,?,?,?)",
                   [(n, w["count"], w["thumb"], json.dumps(w["works"], ensure_ascii=False)) for n, w in want.items()])
     d.commit()
-    log("1. 수집: 출연 기록 %d, DB 에 없는 새 배우 이름 %d" % (rows, len(want)))
+    log("1. 수집: 새 작품의 출연 기록 %d, DB 에 없는 새 배우 이름 %d" % (rows, len(want)))
 
 
 def cmd_collect():
