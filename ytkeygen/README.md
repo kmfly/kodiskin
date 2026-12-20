@@ -1,4 +1,4 @@
-# PlexKM YouTube Key Maker 소스
+# YouTube API Key 생성 프로그램 소스
 
 PlexKM YouTube 화면에 필요한 API 키와 OAuth 클라이언트(TV용)를 자동으로 만드는 Windows 프로그램의 소스입니다.
 사용 방법은 저장소 첫 화면(README)의 YouTube 연결 3줄을 보세요.

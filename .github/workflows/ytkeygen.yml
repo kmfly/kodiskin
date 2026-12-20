@@ -27,6 +27,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ytkeygen-v${{ steps.v.outputs.ver }}
-          name: PlexKM YouTube Key Maker v${{ steps.v.outputs.ver }}
+          name: YouTube API Key 생성 프로그램 v${{ steps.v.outputs.ver }}
           make_latest: true
           files: ytkeygen/dist/PlexKM_YouTube_Key_Maker.exe
