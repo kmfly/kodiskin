@@ -200,8 +200,8 @@ class ApiError(RuntimeError):
         self.body = body
 
 
-APP_NAME = 'Kodi Youtube 애드온용 API 키 자동생성기'
-APP_VERSION = '0.11'
+APP_NAME = 'YouTube API Key 생성 프로그램'
+APP_VERSION = '0.12'
 LOG_FILENAME = 'kodiyoutube_debug.log'
 
 
@@ -415,7 +415,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         self.tv_btn.pack(fill='x', padx=20, pady=(4, 8))
         self._btn(self.tv_btn, False)
 
-        ctk.CTkLabel(self, text='Kodi에서 PlexKM 설정 → YouTube → "YouTube API 키 받기"를 실행하면 나오는 4자리 코드를 입력하면 Kodi로 키가 전송됩니다.',
+        ctk.CTkLabel(self, text='Kodi에서 PlexKM설정 → YouTube → "YouTube 연결"을 실행하면 나오는 4자리 코드를 입력하면 Kodi로 키가 전송됩니다.',
                      wraplength=620, justify='center', font=ctk.CTkFont(size=12), text_color='#A0A0A0').pack(pady=(0, 15))
 
     def _create_result_row(self, parent, label_text, row_idx):
@@ -2134,7 +2134,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         self.tv_window = win
         ctk.CTkLabel(win, text='Kodi 화면에 나온 4자리 코드를 입력하세요',
                      font=ctk.CTkFont(size=15, weight='bold')).pack(pady=(20, 4))
-        ctk.CTkLabel(win, text='Kodi: PlexKM 설정 → YouTube → YouTube API 키 받기\nPC와 Kodi 기기는 같은 공유기에 연결 (유선·무선 모두 가능)',
+        ctk.CTkLabel(win, text='Kodi: PlexKM설정 → YouTube → YouTube 연결\nPC와 Kodi 기기는 같은 공유기에 연결 (유선·무선 모두 가능)',
                      font=ctk.CTkFont(size=12), text_color='#A0A0A0', justify='center', wraplength=460).pack(padx=20)
         pin_entry = ctk.CTkEntry(win, width=180, height=52, justify='center',
                                  font=ctk.CTkFont(size=28, weight='bold'), placeholder_text='0000')
@@ -2235,7 +2235,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
             try:
                 found = parse_tv_address(manual) if manual else find_tv(lambda m: (say(m), self.log('[Kodi] ' + m)))
                 if not found:
-                    say('Kodi를 찾지 못했습니다. Kodi에서 "YouTube API 키 받기"가 열려 있는지 확인하고, '
+                    say('Kodi를 찾지 못했습니다. Kodi에서 "YouTube 연결"이 열려 있는지 확인하고, '
                         '위의 "Kodi 주소 직접 입력"에 Kodi 화면의 주소를 넣어 보세요.', '#FF8A80')
                     return
                 ip, port = found
