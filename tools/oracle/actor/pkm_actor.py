@@ -142,9 +142,11 @@ def collect(d):
     known |= {compact(r[0]) for r in d.execute("SELECT name FROM want")}
     seen = dict(d.execute("SELECT rk, updated FROM items"))
     want, items = {}, 0
+    skip = re.compile(os.environ.get("SKIP_SECTIONS", r"JAV|성인|adult|19\+"), re.I)   # 성인물 라이브러리는 넣지 않는다
     for sec in plex("/library/sections").get("Directory", []):
-        if sec.get("type") not in ("movie", "show"):
+        if sec.get("type") not in ("movie", "show") or skip.search(sec.get("title") or ""):
             continue
+        log("  라이브러리", sec.get("title"))
         kind = "tv" if sec["type"] == "show" else "movie"
         start = 0
         while True:
