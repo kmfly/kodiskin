@@ -135,57 +135,44 @@ def plex(path, **params):
         return json.loads(r.read()).get("MediaContainer", {})
 
 
+PLEX_DB = os.environ.get("PLEX_DB", "/var/lib/plexmediaserver/Library/Application Support/Plex Media Server/"
+                                    "Plug-in Support/Databases/com.plexapp.plugins.library.db")
+
+
 def collect(d):
+    """Plex 의 DB 를 읽기 전용으로 읽는다. API(/library/metadata)는 부를 때마다 영상 파일을 즉석 분석해서
+    (rclone 구글 드라이브) 느리고 부담이 크다. DB 는 7초 정도에 전체 출연진을 준다."""
     m = sqlite3.connect(MASTER)
     known = {r[0] for r in m.execute("SELECT source_name_normalized FROM actors")}
     known |= {r[0] for r in m.execute("SELECT alias_compact FROM actor_alias")}
     known |= {compact(r[0]) for r in d.execute("SELECT name FROM want")}
-    seen = dict(d.execute("SELECT rk, updated FROM items"))
-    want, items = {}, 0
     skip = re.compile(os.environ.get("SKIP_SECTIONS", r"JAV|성인|adult|19\+"), re.I)   # 성인물 라이브러리는 넣지 않는다
-    for sec in plex("/library/sections").get("Directory", []):
-        if sec.get("type") not in ("movie", "show") or skip.search(sec.get("title") or ""):
+    p = sqlite3.connect("file:%s?mode=ro" % PLEX_DB, uri=True, timeout=60)
+    secs = [(i, n) for i, n in p.execute("SELECT id, name FROM library_sections WHERE section_type IN (1, 2)")
+            if not skip.search(n or "")]
+    log("  라이브러리 %d개: %s" % (len(secs), ", ".join(n for _, n in secs)))
+    q = ("SELECT mi.metadata_type, mi.title, mi.original_title, mi.year, t.tag, t.user_thumb_url "
+         "FROM taggings tg JOIN tags t ON t.id = tg.tag_id JOIN metadata_items mi ON mi.id = tg.metadata_item_id "
+         "WHERE t.tag_type = 6 AND mi.metadata_type IN (1, 2) AND mi.library_section_id IN (%s)"
+         % ",".join(str(i) for i, _ in secs))
+    want, rows = {}, 0
+    for mtype, title, orig, year, name, thumb in p.execute(q):
+        rows += 1
+        name = str(name or "").strip()
+        if not re.search("[A-Za-z]{2}", name) or compact(name) in known:
             continue
-        log("  라이브러리", sec.get("title"))
-        kind = "tv" if sec["type"] == "show" else "movie"
-        start = 0
-        while True:
-            page = plex("/library/sections/%s/all" % sec["key"],
-                        **{"X-Plex-Container-Start": start, "X-Plex-Container-Size": 300})
-            rows = page.get("Metadata", [])
-            for it in rows:
-                rk, up = str(it.get("ratingKey")), str(it.get("updatedAt") or it.get("addedAt") or "")
-                if seen.get(rk) == up:
-                    continue
-                try:
-                    md = (plex("/library/metadata/" + rk).get("Metadata") or [{}])[0]
-                except Exception as e:
-                    log("작품 읽기 실패", rk, e)
-                    continue
-                work_ = [kind, md.get("title") or "", md.get("originalTitle") or "", md.get("year") or 0, 1]
-                for role in md.get("Role", []) or []:
-                    name = str(role.get("tag") or "").strip()
-                    if not re.search("[A-Za-z]{2}", name) or compact(name) in known:
-                        continue
-                    thumb = str(role.get("thumb") or "")
-                    thumb = thumb.rsplit("/", 1)[-1] if "image.tmdb.org" in thumb else ""
-                    w = want.setdefault(name, {"count": 0, "thumb": "", "works": []})
-                    w["count"] += 1
-                    w["thumb"] = w["thumb"] or thumb
-                    if len(w["works"]) < 20:
-                        w["works"].append(work_)
-                d.execute("INSERT OR REPLACE INTO items VALUES(?,?)", (rk, up))
-                items += 1
-                if items % 500 == 0:
-                    d.commit()
-                    log("  작품 %d개 확인, 새 배우 이름 %d" % (items, len(want)))
-            start += len(rows)
-            if not rows or start >= int(page.get("totalSize", start)):
-                break
+        thumb = str(thumb or "")
+        thumb = thumb.rsplit("/", 1)[-1] if "image.tmdb.org" in thumb else ""
+        w = want.setdefault(name, {"count": 0, "thumb": "", "works": []})
+        w["count"] += 1
+        w["thumb"] = w["thumb"] or thumb
+        if len(w["works"]) < 20:
+            w["works"].append(["movie" if mtype == 1 else "tv", title or "", orig or "", int(year or 0), 1])
+    p.close()
     d.executemany("INSERT OR IGNORE INTO want VALUES(?,?,?,?)",
                   [(n, w["count"], w["thumb"], json.dumps(w["works"], ensure_ascii=False)) for n, w in want.items()])
     d.commit()
-    log("1. 수집: 새로/바뀐 작품 %d, DB 에 없는 새 배우 이름 %d" % (items, len(want)))
+    log("1. 수집: 출연 기록 %d, DB 에 없는 새 배우 이름 %d" % (rows, len(want)))
 
 
 def cmd_collect():
