@@ -12,7 +12,43 @@ import os, re, shutil, sqlite3, sys
 import roles_r822 as R
 
 FIX = {"Additional Voices": "추가 목소리", "Additional Voice": "추가 목소리", "Bar Patron": "바 손님", "Moss": "모스"}
-PLACE_FIX = {"리모델포주": "림포포주", "하남성 로양": "허난성 뤄양"}
+PLACE_FIX = {"리모델포주": "림포포주", "하남성 로양": "허난성 뤄양", "熊本": "구마모토", " (현 폴란드)": "",
+             "폴란드 우치 노바루다": "폴란드 노바루다", "타인 앤 위어 너클슬": "타인 앤 위어 뉴캐슬어폰타인",
+             "더럼 콘티 더럼 카운티": "더럼 카운티", "고트데센주": "오드센주", "아이오메 섬": "맨섬"}
+# 중국·대만 지명 (한자 읽기·오역) — 결과가 중국/대만/타이완으로 시작할 때만, 낱말 단위
+CN_FIX = {"흑룡강성": "헤이룽장성", "하남성": "허난성", "안휘성": "안후이성", "광동성": "광둥성", "광시성": "광시좡족자치구",
+          "광시좡족자치주": "광시좡족자치구", "닝샤회족자치주": "닝샤후이족자치구", "내몽골자치주": "내몽골자치구",
+          "다룐": "다롄", "다뤍": "다롄", "스좌우": "쑤저우", "시자좡": "스자좡", "합피": "허페이", "사흥": "사오싱",
+          "쩨묄강": "전장", "황석": "황스", "태안": "타이안", "벤부": "벙부", "쳔더": "청더", "귀양": "구이양",
+          "징주": "징저우", "시안닝": "셴닝", "미안양": "몐양", "하얼하르": "하이라얼", "셴양": "선양", "셴양시": "선양시",
+          "젠난시": "지난시", "천수시": "톈수이시", "션젠": "선전", "헤강시": "허강시", "츠치하얼시": "치치하얼시",
+          "하이코우": "하이커우", "리앙산": "량산", "내이장": "네이장", "로양": "뤄양", "솅양": "우루무치"}
+PLACE_SRC_FIX = {"中国,江苏,镇江": "중국 장쑤성 전장", "Polonia": "폴란드", "Nowy Sącz, Poland": "폴란드 노비송치",
+                 "日本·福冈县·北九州市": "일본 후쿠오카현 기타큐슈시"}
+# 옛 국가·[now …] 표기가 든 원문은 번역이 자주 틀려 이번 판에서 뺀다 (다음 GPU 판에서 현재 지명 기준으로 다시)
+HIST = re.compile(r"\[|\(now|obecnie|USSR|SSR|SFSR|Soviet|Yugoslav|Czechoslovakia|Empire|Kingdom of|Protectorate|Mandate|"
+                  r"Presidency|German Democratic|GDR|West[- ]Germany|East Germany|Manchukuo|Austria-Hungary|Palestine|Rosja|"
+                  r"ZSRR|British (India|Burma|Guiana)|Territory of|Dahomey|Upper Volta|Swaziland|Socialist Republic|"
+                  r"People's Republic|Romanian SR", re.I)
+PLACE_DROP = {"Columbia", "Municipal Borough of Barking", "Ceva", "Heroica Ciudad de Tlaxiaco"}
+FOREIGN = re.compile(r"[A-Za-z\u0590-\u05ff\u0600-\u06ff\u0900-\u097f\u0250-\u02af\u3040-\u9fff]")
+
+
+def place_fix(s, ko):
+    """고친 한글 출생지, 뺄 것은 None."""
+    if s in PLACE_SRC_FIX:
+        return PLACE_SRC_FIX[s]
+    if s.strip() in PLACE_DROP or HIST.search(s):
+        return None
+    for a, b in PLACE_FIX.items():
+        ko = ko.replace(a, b)
+    w = ko.split()
+    if w and w[0] in ("중국", "대만", "타이완"):
+        ko = " ".join(CN_FIX.get(x, x) for x in w)
+    ko = dedupe(ko)
+    if FOREIGN.search(ko.replace("D.C.", "").replace("D.C", "")):
+        return None
+    return ko
 
 
 def dedupe(ko):
@@ -56,9 +92,9 @@ def main():
         pl = sqlite3.connect(p)
         prow = []
         for s, ko in pl.execute("SELECT src, ko FROM place WHERE ok=1 AND ko<>''"):
-            for a, b in PLACE_FIX.items():
-                ko = ko.replace(a, b)
-            prow.append((s, dedupe(ko)))
+            ko = place_fix(s, ko)
+            if ko:
+                prow.append((s, ko))
         m.execute("DROP TABLE IF EXISTS place_ko")
         m.execute("CREATE TABLE place_ko(src TEXT PRIMARY KEY, ko TEXT)")
         m.executemany("INSERT OR REPLACE INTO place_ko VALUES(?,?)", prow)
