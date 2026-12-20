@@ -201,7 +201,7 @@ class ApiError(RuntimeError):
 
 
 APP_NAME = 'Kodi Youtube 애드온용 API 키 자동생성기'
-APP_VERSION = '0.9'
+APP_VERSION = '0.10'
 LOG_FILENAME = 'kodiyoutube_debug.log'
 
 
@@ -2112,7 +2112,16 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                                  text_color='#A0A0A0')
         busy = {'on': False}
 
-        def show_link(url, code):
+        def show_link(url, code, label=''):
+            # v0.10: 코드가 오면 브라우저를 코드가 채워진 주소로 바로 연다 (복사·붙여넣기 없이 계정 선택 → 허용만)
+            base = url.split('?', 1)[0]
+            auto_url = base + '?user_code=' + urllib.parse.quote(code)
+            def _open_auto():
+                try:
+                    os.startfile(auto_url)
+                except Exception:
+                    webbrowser.open(auto_url)
+            threading.Thread(target=_open_auto, daemon=True).start()
             def _a():
                 if not win.winfo_exists():
                     return
@@ -2147,12 +2156,11 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                     threading.Thread(target=_open, daemon=True).start()
                     win.after(1500, lambda: link_btn.configure(text='이동', state='normal') if win.winfo_exists() else None)
                 link_btn.configure(command=go_url)
-                guide_lbl.configure(text='① [이동]으로 구글 페이지 열기\n'
-                                         '② 코드 [복사] → 구글 페이지에 붙여넣기(Ctrl+V)\n'
-                                         '    → 계속 → 계정 선택\n'
-                                         '③ "확인하지 않은 앱" 경고가 나오면\n'
-                                         '    [고급] → [이동(안전하지 않음)] → [계속]\n'
-                                         '    (내가 방금 만든 앱이라 나오는 정상 경고입니다)')
+                own = not label.startswith('재생용')
+                guide_lbl.configure(text=('[%s]\n' % label if label else '') +
+                                    '브라우저가 열리면 [계속] → 계정 선택 → [허용]\n' +
+                                    ('("확인하지 않은 앱"이 나오면 [고급] → [이동])\n' if own else '') +
+                                    '브라우저가 안 열리면 [이동] → 코드 [복사] → 붙여넣기')
                 if not code_frame.winfo_ismapped():
                     code_frame.pack(pady=(8, 0))
                     link_frame.pack(pady=(8, 0))
@@ -2195,8 +2203,9 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
                         url = info.get('url') or 'https://www.google.com/device'
                         if not url.startswith('http'):
                             url = 'https://' + url
-                        say('Kodi에 로그인 코드가 나왔습니다. 아래 순서대로 진행하세요', '#FFE082')
-                        show_link(url, shown)
+                        label = (info.get('msg') or '').strip()
+                        say('브라우저에서 계정을 고르고 [허용]을 누르세요' + (f'  ·  {label}' if label else ''), '#FFE082')
+                        show_link(url, shown, label)
                     elif st == 'syncing':
                         say(info.get('msg') or '연결됨 · 구독 채널을 가져오는 중', '#A5D6A7')
                     elif st == 'done':
