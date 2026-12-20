@@ -13,3 +13,9 @@
 
 - TMDB 키는 처음 한 번 물어봄 (저장 안 함)
 - 결과는 results.db 에만 저장. 배우 DB 반영과 게시는 따로 함
+
+## R821~R825 한꺼번에 (12-20)
+    powershell -ExecutionPolicy Bypass -File .\run_gpu_all.ps1
+- R821 소개 다시 번역 → R822 배역 → R824 출생지(gemma3:12b) → R825 소개 없는 배우 다시 찾기(TMDB 다국어 소개 → translategemma:12b)
+- run_r821_r822.ps1 이 돌고 있으면 끝날 때까지 기다린다. 끝난 단계는 건너뛴다
+- 결과: retrans_r821.db, roles_r822.db, places_r824.db, bios_r825.db / 로그 run_gpu_all.log
