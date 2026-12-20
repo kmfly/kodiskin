@@ -95,6 +95,21 @@ def main():
             ko = place_fix(s, ko)
             if ko:
                 prow.append((s, ko))
+        p2 = os.path.join(here, "places_r856.db")      # R856: 옛 지명은 현재 지명으로 다시 번역한 것
+        if os.path.isfile(p2):
+            seen = {x[0] for x in prow}
+            n2 = 0
+            for s, ko in sqlite3.connect(p2).execute("SELECT src, ko FROM place WHERE ok=1 AND ko<>''"):
+                if s in seen or s.strip() in PLACE_DROP:
+                    continue
+                w = ko.split()
+                if w and w[0] in ("중국", "대만", "타이완"):
+                    ko = " ".join(CN_FIX.get(x, x) for x in w)
+                ko = dedupe(ko)
+                if ko and not FOREIGN.search(ko.replace("D.C.", "").replace("D.C", "")):
+                    prow.append((s, ko))
+                    n2 += 1
+            print("R856 옛 지명", n2)
         m.execute("DROP TABLE IF EXISTS place_ko")
         m.execute("CREATE TABLE place_ko(src TEXT PRIMARY KEY, ko TEXT)")
         m.executemany("INSERT OR REPLACE INTO place_ko VALUES(?,?)", prow)
