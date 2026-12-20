@@ -247,6 +247,10 @@ def step_names(d):
     d.commit()
     log("4. 이름: 근거로 정함 %d, 모델로 표기 %d" % (
         d.execute("SELECT COUNT(*) FROM names WHERE how='evidence'").fetchone()[0], len(left)))
+    lim = int(os.environ.get("NAME_LIMIT", "0") or 0)    # R812: 오라클은 한 번에 몇 명만
+    if lim and len(left) > lim:
+        log("  이번에는 %d명만 (나머지는 다음 실행)" % lim)
+        left = left[:lim]
     if not left:
         return
     B.ensure(B.NAME_MODEL)
@@ -288,6 +292,9 @@ def step_bios(d):
         p = json.loads(data)
         if T.clean(p.get("biography") or ""):
             left.append((pid, p, json.loads(terms or "{}")))
+    lim = int(os.environ.get("BIO_LIMIT", "0") or 0)     # R812: 오라클은 한 번에 몇 명만
+    if lim and len(left) > lim:
+        left = left[:lim]
     log("5. 소개 번역", len(left), "(Ctrl+C 로 멈춰도 다음에 이어서)")
     start, fails = time.time(), 0
     for i, (pid, p, terms) in enumerate(left, 1):
