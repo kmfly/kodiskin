@@ -378,9 +378,18 @@ def snapshot():
     dst.execute("PRAGMA journal_mode=DELETE")
     if dst.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
         raise SystemExit("무결성 실패")
+    # R859b: 플러그인(pkm_watcha_import.validate_watcha_source_db)은 PENDING 이 한 행이라도 있으면 DB 를 거부한다.
+    #        아직 못 찾은 작품(PENDING·ERROR·TIMEOUT)은 게시본에서 뺀다 (작업 DB 에는 남아 다음 날 이어서 찾는다).
+    n = dst.execute("DELETE FROM watcha_ratings WHERE COALESCE(match_status,'') NOT IN ('MATCHED','NO_MATCH','RATING_MISSING')").rowcount
+    dst.commit()
+    log("게시본에서 아직 못 찾은 작품 뺌:", n)
+    cnt = dict(dst.execute("SELECT match_status, COUNT(*) FROM watcha_ratings GROUP BY 1").fetchall())
+    total = sum(cnt.values())
+    rel = dst.execute("SELECT COUNT(*) FROM watcha_ratings WHERE error='release_filename_skipped_for_metadata_rematch'").fetchone()[0]
     bad = dst.execute("SELECT COUNT(*) FROM watcha_ratings WHERE match_type='FALLBACK_TOP_YEAR'").fetchone()[0]
-    if bad:
-        raise SystemExit("FALLBACK_TOP_YEAR 행이 있음 (플러그인이 거부함)")
+    # 플러그인 검사와 같은 조건
+    if total < 10000 or cnt.get("MATCHED", 0) <= 0 or cnt.get("NO_MATCH", 0) <= 0 or rel <= 0 or bad:
+        raise SystemExit("플러그인이 거부할 DB (전체 %d, %s, 파일이름행 %d, FALLBACK_TOP_YEAR %d)" % (total, cnt, rel, bad))
     dst.execute("VACUUM")
     dst.close()
     return snap
