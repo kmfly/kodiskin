@@ -11,8 +11,8 @@
 1. 패키지 센터 → Tailscale 설치 → 로그인.
 2. SSH 로 NAS 에 들어가 중계를 켠다. `<오라클IP>` = 오라클의 Tailscale 주소(100.x.x.x). 이 주소에서 오는 접속만 받는다.
    ```
-   sudo docker run -d --name pkm-socks --restart unless-stopped --network host alpine:3.21 \
-     sh -c "apk add --no-cache microsocks && exec microsocks -p 1080 -w 127.0.0.1,<오라클IP>"
+   sudo docker run -d --name pkm-socks --restart unless-stopped --network host alpine:edge \
+     sh -c "apk add --no-cache --repository=https://dl-cdn.alpinelinux.org/alpine/edge/testing microsocks && exec microsocks -p 1080 -w 127.0.0.1,<오라클IP>"
    ```
 
 ## 2. 오라클
