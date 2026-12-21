@@ -9,11 +9,14 @@
 
 ## 1. NAS
 1. 패키지 센터 → Tailscale 설치 → 로그인.
-2. SSH 로 NAS 에 들어가 중계를 켠다. NAS 자신(127.0.0.1)에서만 받는다 — DSM Tailscale(사용자 공간 방식)이 Tailscale 로 들어온 접속을 NAS 자신에게 넘겨준다. 집 안 다른 기기는 못 쓴다. (microsocks 의 `-w` 는 아이디·비밀번호가 있어야 하고, 브라우저는 SOCKS 비밀번호를 못 쓴다)
+2. SSH 로 NAS 에 들어가 중계를 켠다. NAS 의 Tailscale 주소에서만 받는다 (집 안 다른 기기·바깥에서는 못 씀).
    ```
+   B=$(ip -4 addr | grep -o '100\.[0-9.]*' | head -1); echo $B
    sudo docker run -d --name pkm-socks --restart unless-stopped --network host alpine:edge \
-     sh -c "apk add --no-cache --repository=https://dl-cdn.alpinelinux.org/alpine/edge/testing microsocks && exec microsocks -i 127.0.0.1 -p 1080"
+     sh -c "apk add --no-cache --repository=https://dl-cdn.alpinelinux.org/alpine/edge/testing microsocks && exec microsocks -i $B -p 1080"
    ```
+   (127.0.0.1 로 두면 Tailscale 로 들어온 접속이 닿지 않는다. microsocks `-w` 는 비밀번호가 있어야 해서 못 쓴다)
+3. 오라클에서 시험: `curl -s -o /dev/null -w "%{http_code}\n" -x socks5h://<NAS Tailscale IP>:1080 https://pedia.watcha.com/ko` → 200
 
 ## 2. 오라클
 0. 코드가 없으면(`check.sh` 첫 줄이 "없음"): `sudo git clone --depth 1 https://github.com/kmfly/kodiskin /opt/pkm-actor/src`
