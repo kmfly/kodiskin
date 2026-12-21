@@ -5,7 +5,7 @@
 예전 NAS 의 PKM_Watcha_Master 를 대신한다 (NAS 스크립트는 랜섬웨어로 사라짐).
 - 왓챠는 클라우드 IP 를 막는다(403) → 브라우저만 집 NAS 를 거쳐 나간다 (WATCHA_PROXY=socks5://<NAS Tailscale IP>:1080).
   오라클의 다른 통신은 그대로다.
-- 기준 목록: 오라클 Plex 의 영화·드라마 (SKIP_SECTIONS 에 걸린 라이브러리는 뺀다, 기본: 성인).
+- 기준 목록: 오라클 Plex 의 영화·드라마 (SKIP_SECTIONS 에 걸린 라이브러리는 뺀다, 기본: 성인·JAV).
 - 지난 게시본(manifest 의 watcha) 위에 이어 쌓는다. 같은 작품 판단: TMDB 번호 → 같은 종류의 제목+연도.
   (플러그인도 rating_key 는 보지 않고 TMDB·제목·연도로 맞춘다)
 - 하루 일:
@@ -17,7 +17,7 @@
 
 명령: build / publish / run (build 후 PUBLISH=1 이면 publish) / status / test <제목> [연도] [movie|show] / probe
 환경: GITHUB_TOKEN, PUBLISH(0/1), WATCHA_PROXY, PLEX_URL, PLEX_TOKEN, NEW_LIMIT, REFRESH_LIMIT,
-      WATCHA_DELAY(기본 1.5), WATCHA_JITTER(기본 1.0), SKIP_SECTIONS(쉼표, 기본 "성인,adult"), DATA_DIR(기본 /opt/pkm-ratings/data)
+      WATCHA_DELAY(기본 1.5), WATCHA_JITTER(기본 1.0), SKIP_SECTIONS(쉼표, 기본 "성인,adult,jav,19금"), DATA_DIR(기본 /opt/pkm-ratings/data)
 """
 from __future__ import print_function
 
@@ -117,8 +117,9 @@ def plex(path, **params):
 
 
 def plex_items():
-    skip = [s.strip().lower() for s in os.environ.get("SKIP_SECTIONS", "성인,adult").split(",") if s.strip()]
-    out = []
+    """-> (작품 목록, 뺀 라이브러리 번호 집합).  성인 라이브러리는 왓챠에 없고 DB 에도 넣지 않는다."""
+    skip = [s.strip().lower() for s in os.environ.get("SKIP_SECTIONS", "성인,adult,jav,19금").split(",") if s.strip()]
+    out, skipped = [], set()
     for d in plex("/library/sections").get("Directory") or []:
         kind = d.get("type")
         if kind not in ("movie", "show"):
@@ -126,6 +127,7 @@ def plex_items():
         name = str(d.get("title") or "")
         if any(s in name.lower() for s in skip):
             log("라이브러리 건너뜀:", name)
+            skipped.add("o%s" % d.get("key"))
             continue
         n0 = len(out)
         for m in plex("/library/sections/%s/all" % d.get("key"), includeGuids=1).get("Metadata") or []:
@@ -139,7 +141,7 @@ def plex_items():
             out.append({"rk": "o%s" % m.get("ratingKey"), "title": m.get("title") or "", "orig": m.get("originalTitle") or "",
                         "year": m.get("year"), "section": "o%s" % d.get("key"), "kind": kind, "tmdb": tmdb})
         log("라이브러리 %s (%s): %d" % (name, kind, len(out) - n0))
-    return out
+    return out, skipped
 
 
 # ------------------------------------------------------------------ DB
@@ -322,7 +324,13 @@ def build():
     ensure_base()
     W.init_build_db(OUT)
     c = db()
-    items = plex_items()
+    items, skipped = plex_items()
+    if skipped:   # R859: 전에 들어간 성인 라이브러리 행은 지운다
+        q = ",".join("?" * len(skipped))
+        n = c.execute("DELETE FROM watcha_ratings WHERE rating_key LIKE 'o%%' AND section_id IN (%s)" % q, tuple(skipped)).rowcount
+        c.commit()
+        if n:
+            log("뺀 라이브러리 행 지움:", n)
     log("오라클 Plex 작품:", len(items), "새로 넣음:", add_new(c, items))
     b = Browser()
     try:
