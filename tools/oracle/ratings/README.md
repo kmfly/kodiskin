@@ -27,6 +27,6 @@
 4. root crontab (`sudo crontab -e`):
    ```
    50 4 * * * /opt/pkm-actor/src/tools/oracle/ratings/run_watcha.sh >> /opt/pkm-ratings/data/run_watcha.log 2>&1
-   10 5 * * 1 /opt/pkm-actor/src/tools/oracle/ratings/run_cine21.sh >> /opt/pkm-ratings/data/run_cine21.log 2>&1
+   10 5 * * 1 /opt/pkm-actor/src/tools/oracle/ratings/run_cine21.sh >> /opt/pkm-ratings/data/run.log 2>&1
    ```
 5. 확인: `sudo bash /opt/pkm-actor/src/tools/oracle/check.sh`

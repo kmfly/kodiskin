@@ -4,7 +4,7 @@
 # 코드가 아직 없으면:  sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/kmfly/kodiskin/master/tools/oracle/check.sh)"
 has() { [ -n "$(grep -E "^$1=.+" "$2" 2>/dev/null)" ] && echo 있음 || echo 없음; }
 val() { grep -E "^$1=" "$2" 2>/dev/null | tail -1 | cut -d= -f2-; }
-echo "== 코드 (/opt/pkm-actor/src)"
+echo "== 코드 (/opt/pkm-actor/src) — 저장소 최신: $(git ls-remote https://github.com/kmfly/kodiskin refs/heads/master 2>/dev/null | cut -c1-7)"
 git -C /opt/pkm-actor/src log --oneline -1 2>/dev/null || echo "없음 — 설치 필요"
 for f in /opt/pkm-actor/.env /opt/pkm-ratings/.env; do
     echo "== $f"
@@ -15,7 +15,7 @@ done
 echo "== 예약 (root crontab)"
 crontab -l 2>/dev/null | grep -E "pkm|cine21|watcha" || echo "없음"
 echo "== 마지막 로그"
-for l in /opt/pkm-actor/data/run.log /opt/pkm-ratings/data/run_cine21.log /opt/pkm-ratings/data/run_watcha.log; do
+for l in /opt/pkm-actor/data/run.log /opt/pkm-ratings/data/run.log /opt/pkm-ratings/data/run_cine21.log /opt/pkm-ratings/data/run_watcha.log; do
     echo "-- $l"; tail -n 4 "$l" 2>/dev/null || echo "없음"
 done
 echo "== Tailscale"
