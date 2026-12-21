@@ -9,7 +9,7 @@
 - 지난 게시본(manifest 의 watcha) 위에 이어 쌓는다. 같은 작품 판단: TMDB 번호 → 같은 종류의 제목+연도.
   (플러그인도 rating_key 는 보지 않고 TMDB·제목·연도로 맞춘다)
 - 하루 일:
-  1) 새 작품 찾기 (NEW_LIMIT, 기본 300)
+  1) 새 작품 찾기 (NEW_LIMIT, 기본 600)
   2) 기존 평점 다시 받기 — 가장 오래된 것부터 REFRESH_LIMIT (기본 200), 하루 소량씩 순환
 - 수집 로직은 검증된 fix11 그대로 (watcha_core_fix11.py). 드라마는 왓챠 t 코드로 찾는다.
 - 게시: 평점 내용 지문(content_sha256)이 지난 게시본과 다를 때만. MATCHED 수가 지난 게시본의 95% 미만이면 게시하지 않음.
@@ -264,7 +264,7 @@ def pause(i):
 
 
 def crawl(c, b):
-    new_limit, ref_limit = env_int("NEW_LIMIT", 300), env_int("REFRESH_LIMIT", 200)
+    new_limit, ref_limit = env_int("NEW_LIMIT", 600), env_int("REFRESH_LIMIT", 200)
     timeout_ms = 10000
     todo = c.execute("SELECT rating_key,title,COALESCE(original_title,''),year,COALESCE(section_id,''),COALESCE(media_type,'movie') "
                      "FROM watcha_ratings WHERE match_status IS NULL OR match_status='PENDING' ORDER BY updated_at LIMIT ?",
