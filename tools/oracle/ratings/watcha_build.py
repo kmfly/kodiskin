@@ -272,7 +272,7 @@ def crawl(c, b):
                      "FROM watcha_ratings WHERE match_status IS NULL OR match_status='PENDING' ORDER BY updated_at LIMIT ?",
                      (new_limit,)).fetchall()
     log("새 작품 찾기:", len(todo))
-    stat, fail = {}, 0
+    stat, fail, t0 = {}, 0, time.time()
     for i, (rk, t, ot, y, sec, kind) in enumerate(todo, 1):
         if i % 25 == 0:
             b.reset()
@@ -285,15 +285,19 @@ def crawl(c, b):
         W.save_result(OUT, mv, rating, count, match, status, err)
         stat[status] = stat.get(status, 0) + 1
         fail = 0 if status in ("MATCHED", "RATING_MISSING", "NO_MATCH") else fail + 1
+        if i % 50 == 0:   # R859c: 도는 중에도 진행이 보이게
+            log("  새 작품 %d / %d %s (%d분)" % (i, len(todo), stat, (time.time() - t0) / 60))
         if fail >= 20:
             log("연속 실패 20번 — 멈춤 (왓챠 접속 확인)")
             break
         pause(i)
-    log("새 작품 결과:", stat)
+    log("새 작품 결과: %s (%d분)" % (stat, (time.time() - t0) / 60))
 
     rows = c.execute("SELECT rating_key,watcha_code,COALESCE(media_type,'movie') FROM watcha_ratings "
                      "WHERE match_status='MATCHED' AND COALESCE(watcha_code,'')<>'' ORDER BY updated_at LIMIT ?", (ref_limit,)).fetchall()
     n_ok = n_ch = fail = 0
+    t0 = time.time()
+    log("기존 평점 다시 받기 시작:", len(rows))
     for i, (rk, code, kind) in enumerate(rows, 1):
         if i % 25 == 0:
             b.reset()
@@ -316,8 +320,10 @@ def crawl(c, b):
             c.execute("UPDATE watcha_ratings SET watcha_rating=?, watcha_count=?, updated_at=? WHERE rating_key=?",
                       (rating, count, W.now_text(), rk))
         c.commit()
+        if i % 50 == 0:
+            log("  다시 받기 %d / %d 성공 %d (%d분)" % (i, len(rows), n_ok, (time.time() - t0) / 60))
         pause(i)
-    log("기존 평점 다시 받기: %d / %d, 바뀜 %d" % (n_ok, len(rows), n_ch))
+    log("기존 평점 다시 받기: %d / %d, 바뀜 %d (%d분)" % (n_ok, len(rows), n_ch, (time.time() - t0) / 60))
 
 
 def build():
