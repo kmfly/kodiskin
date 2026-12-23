@@ -36,21 +36,7 @@
   "plexkm_home_window_tmdb": 2
  },
  "dialog": {
-  "pkm_default_impl": 4,
-  "pkm_musicvideo": 1,
-  "pkm_osd_menu": 4,
-  "pkm_ott_settings_r112": 1,
-  "pkm_ott_zap_r494": 1,
-  "pkm_playback_wait_notice": 1,
-  "pkm_progress_dialog": 1,
-  "pkm_service_impl_r882": 1,
-  "pkm_settings_flow": 3,
-  "pkm_subdl_qr_r308": 3,
-  "pkm_subtitle_select": 12,
-  "pkm_text_dialog": 1,
-  "pkm_token_import": 3,
-  "pkm_video_select": 1,
-  "plexkm_home_window_nav": 2
+  "pkm_dialog_r901": 4
  },
  "net": {
   "pkm_actor_ko_r855": 1,
