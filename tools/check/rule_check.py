@@ -22,10 +22,10 @@ RULES = [
     ("plex", "Plex 에 직접 접속", r'"X-Plex-Token"\s*:|X-Plex-Token=', ["pkm_plex_client", "pkm_picture_r900", "pkm_token_import", "pkm_profile_r82"]),
     ("bar", "이어보기 진행바", r'PlexKM\.ResumeBar|resume_composite|ResumeProgressComposite', ["pkm_poster_bar_r899"]),
     ("dialog", "Kodi 순정 창·알림", r'xbmcgui\.Dialog\(\)|DialogProgress|\bNotification\(', ["pkm_dialog_r901", "pkm_notify"]),
-    ("db", "DB 직접 열기", r'sqlite3\.connect\(', ["pkm_ro_db_r882"]),
+    ("db", "DB 직접 열기", r"\bsqlite3\.connect\(", ["pkm_ro_db_r882", "pkm_db_r909", "pkm_perf_extra_r270"]),
     ("texture", "Kodi 그림 저장소 확인", r'Textures13|Textures\.GetTextures', ["pkm_texture_r900", "pkm_perf_extra_r270"]),
     ("play", "영상 재생 시작", r'executebuiltin\(\s*[\'"]PlayMedia|Player\(\)\.play\(|\b(?:pl|p|player|_player)\.play\(', ["pkm_play_start_r903"]),
-    ("net", "네트워크 직접 접속", r'\burlopen\(|HTTPS?Connection\(', ["pkm_plex_client"]),
+    ("net", "네트워크 직접 접속", r"\burlopen\(|HTTPS?Connection\(|\burllib2\b", ["pkm_plex_client", "pkm_net_r909", "pkm_health_r491"]),
     ("gone", "지운 옛 코드", r'manual_preread|auto_preread|_pkm_open_return_video_fade_overlay_v1557\(|JumpPrewarm', ["pkm_return_fade_r140"]),
 ]
 
