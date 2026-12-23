@@ -20,6 +20,12 @@ RULES = [
     ("tmdb", "TMDB 에 묻기", r'plugin://plugin\.video\.themoviedb\.helper', ["pkm_tmdb_r898"]),
     ("return", "재생 뒤 돌아갈 화면", r'"PlexKM\.Playback\.ReturnInline\.', ["pkm_return_state_r896"]),
     ("plex", "Plex 에 직접 접속", r'"X-Plex-Token"\s*:|X-Plex-Token=', ["pkm_plex_client"]),
+    ("bar", "이어보기 진행바", r'PlexKM\.ResumeBar|resume_composite|ResumeProgressComposite', ["pkm_poster_bar_r899"]),
+    ("dialog", "Kodi 순정 창·알림", r'xbmcgui\.Dialog\(\)|DialogProgress|\bNotification\(', ["pkm_notify"]),
+    ("db", "DB 직접 열기", r'sqlite3\.connect\(', ["pkm_ro_db_r882"]),
+    ("texture", "Kodi 그림 저장소 확인", r'Textures13|Textures\.GetTextures', ["pkm_art_warm_r574"]),
+    ("play", "영상 재생 시작", r'\.play\(|PlayMedia\(', []),
+    ("net", "네트워크 직접 접속", r'\burlopen\(|HTTPS?Connection\(', ["pkm_plex_client"]),
     ("gone", "지운 옛 코드", r'manual_preread|auto_preread|_pkm_open_return_video_fade_overlay_v1557\(|JumpPrewarm', ["pkm_return_fade_r140"]),
 ]
 
@@ -48,7 +54,7 @@ def main():
             old = was.get(key, {}).get(name, 0)
             if n > old:
                 bad += 1
-                print("실패 [%s] %s.py: %d곳 (허용 %d) -> %s 를 쓰세요" % (what, name, n, old, owners[0]))
+                print("실패 [%s] %s.py: %d곳 (허용 %d) -> %s 를 쓰세요" % (what, name, n, old, owners[0] if owners else "공통 모듈"))
         print("%s: 아직 옛 자리 %d곳 (전에 %d곳)" % (what, sum(now.get(key, {}).values()), sum(was.get(key, {}).values())))
     if "--save" in sys.argv:
         json.dump(now, open(store, "w", encoding="utf-8"), ensure_ascii=False, indent=1, sort_keys=True)
