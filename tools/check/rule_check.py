@@ -1,0 +1,59 @@
+# -*- coding: utf-8 -*-
+"""게시 전에 돌리는 검사: 공통 모듈을 거치지 않는 코드가 생겼는지 본다.
+
+    python3 tools/check/rule_check.py <plugin.video.km 폴더> [--save]
+
+rules.json 의 'left' 는 아직 옮기지 못한 옛 자리의 개수다. 늘어나면 실패, 줄어들면 --save 로 다시 적는다.
+"""
+import glob
+import json
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+RULES = [
+    # 이름, 무엇을 하는 코드인가, 찾을 글, 그 일을 맡은 공통 모듈
+    ("spinner", "재생 멈춤 스피너 켜기·끄기", r'(?:set|clear)Property\("PlexKM\.Play\.Frozen\.R893"', ["pkm_frozen_spinner_r893"]),
+    ("seek", "재생 위치 옮기기", r'\.seekTime\(', ["pkm_seek_quick"]),
+    ("watch", "시청 기록 보내기", r'plex_request\(\s*"/:/(?:timeline|scrobble|unscrobble|progress)', ["pkm_playback"]),
+    ("tmdb", "TMDB 에 묻기", r'plugin://plugin\.video\.themoviedb\.helper', ["pkm_tmdb_r898"]),
+    ("return", "재생 뒤 돌아갈 화면", r'"PlexKM\.Playback\.ReturnInline\.', ["pkm_return_state_r896"]),
+    ("plex", "Plex 에 직접 접속", r'"X-Plex-Token"\s*:|X-Plex-Token=', ["pkm_plex_client"]),
+    ("gone", "지운 옛 코드", r'manual_preread|auto_preread|_pkm_open_return_video_fade_overlay_v1557\(|JumpPrewarm', ["pkm_return_fade_r140"]),
+]
+
+
+def count(root):
+    out = {}
+    for path in sorted(glob.glob(os.path.join(root, "resources", "lib", "*.py")) + glob.glob(os.path.join(root, "*.py"))):
+        name = os.path.basename(path)[:-3]
+        text = open(path, encoding="utf-8").read()
+        text = re.sub(r'^\s*#.*$', "", text, flags=re.M)
+        text = re.sub(r'"""(?:.|\n)*?"""', "", text)       # 설명글은 뺀다
+        for key, _what, pattern, owners in RULES:
+            n = 0 if name in owners else len(re.findall(pattern, text))
+            if n:
+                out.setdefault(key, {})[name] = n
+    return out
+
+
+def main():
+    root, store = sys.argv[1], os.path.join(HERE, "rules.json")
+    now = count(root)
+    was = json.load(open(store, encoding="utf-8")) if os.path.exists(store) else {}
+    bad = 0
+    for key, what, _p, owners in RULES:
+        for name, n in sorted(now.get(key, {}).items()):
+            old = was.get(key, {}).get(name, 0)
+            if n > old:
+                bad += 1
+                print("실패 [%s] %s.py: %d곳 (허용 %d) -> %s 를 쓰세요" % (what, name, n, old, owners[0]))
+        print("%s: 아직 옛 자리 %d곳 (전에 %d곳)" % (what, sum(now.get(key, {}).values()), sum(was.get(key, {}).values())))
+    if "--save" in sys.argv:
+        json.dump(now, open(store, "w", encoding="utf-8"), ensure_ascii=False, indent=1, sort_keys=True)
+    elif bad:
+        sys.exit(1)
+
+
+main()

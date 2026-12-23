@@ -1,0 +1,31 @@
+{
+ "plex": {
+  "pkm_file_warm_r873": 2,
+  "pkm_play_fail_r888": 1,
+  "pkm_profile_r82": 1,
+  "pkm_seek_quick": 1,
+  "plexkm_home_window": 4,
+  "plexkm_home_window_home": 1,
+  "plexkm_home_window_startup": 6
+ },
+ "return": {
+  "pkm_focus_audit": 1,
+  "pkm_return_fade_r140": 1,
+  "plexkm_home_window": 5,
+  "plexkm_home_window_info": 29,
+  "plexkm_home_window_playback": 1
+ },
+ "seek": {
+  "pkm_shorts_r543": 1
+ },
+ "tmdb": {
+  "pkm_meta_refresh_r120": 4,
+  "pkm_news_info_r648": 1,
+  "pkm_rate_dialog": 2,
+  "pkm_tmdb_news_r645": 1,
+  "pkm_trailer_page_r147": 2,
+  "plexkm_home_window_actor": 6,
+  "plexkm_home_window_nav": 4,
+  "plexkm_home_window_tmdb": 10
+ }
+}
