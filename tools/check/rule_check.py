@@ -21,7 +21,7 @@ RULES = [
     ("return", "재생 뒤 돌아갈 화면", r'"PlexKM\.Playback\.ReturnInline\.', ["pkm_return_state_r896", "pkm_focus_audit"]),
     ("plex", "Plex 에 직접 접속", r'"X-Plex-Token"\s*:|X-Plex-Token=', ["pkm_plex_client", "pkm_picture_r900", "pkm_token_import", "pkm_profile_r82"]),
     ("bar", "이어보기 진행바", r'PlexKM\.ResumeBar|resume_composite|ResumeProgressComposite', ["pkm_poster_bar_r899"]),
-    ("dialog", "Kodi 순정 창·알림", r'xbmcgui\.Dialog\(\)|DialogProgress|\bNotification\(', ["pkm_notify"]),
+    ("dialog", "Kodi 순정 창·알림", r'xbmcgui\.Dialog\(\)|DialogProgress|\bNotification\(', ["pkm_dialog_r901", "pkm_notify"]),
     ("db", "DB 직접 열기", r'sqlite3\.connect\(', ["pkm_ro_db_r882"]),
     ("texture", "Kodi 그림 저장소 확인", r'Textures13|Textures\.GetTextures', ["pkm_texture_r900", "pkm_perf_extra_r270"]),
     ("play", "영상 재생 시작", r'\.play\(|PlayMedia\(', []),
