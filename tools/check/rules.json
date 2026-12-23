@@ -50,21 +50,5 @@
   "plexkm_home_window_search": 1,
   "plexkm_home_window_startup": 1,
   "plexkm_home_window_tmdb": 1
- },
- "play": {
-  "pkm_after_r896": 1,
-  "pkm_episode_flow_v2222": 3,
-  "pkm_mv_info_r476": 1,
-  "pkm_ott_zap_r494": 1,
-  "pkm_playback": 1,
-  "pkm_service_impl_r882": 2,
-  "pkm_shorts_r543": 1,
-  "pkm_trailer_r145": 1,
-  "pkm_tving_window": 1,
-  "pkm_youtube": 1,
-  "pkm_youtube_window": 1,
-  "pkm_ytstream_r146": 8,
-  "plexkm_home_window_info": 5,
-  "plexkm_home_window_search": 1
  }
 }
