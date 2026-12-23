@@ -24,7 +24,7 @@ RULES = [
     ("dialog", "Kodi 순정 창·알림", r'xbmcgui\.Dialog\(\)|DialogProgress|\bNotification\(', ["pkm_dialog_r901", "pkm_notify"]),
     ("db", "DB 직접 열기", r'sqlite3\.connect\(', ["pkm_ro_db_r882"]),
     ("texture", "Kodi 그림 저장소 확인", r'Textures13|Textures\.GetTextures', ["pkm_texture_r900", "pkm_perf_extra_r270"]),
-    ("play", "영상 재생 시작", r'\.play\(|PlayMedia\(', []),
+    ("play", "영상 재생 시작", r'executebuiltin\(\s*[\'"]PlayMedia|Player\(\)\.play\(|\b(?:pl|p|player|_player)\.play\(', ["pkm_play_start_r903"]),
     ("net", "네트워크 직접 접속", r'\burlopen\(|HTTPS?Connection\(', ["pkm_plex_client"]),
     ("gone", "지운 옛 코드", r'manual_preread|auto_preread|_pkm_open_return_video_fade_overlay_v1557\(|JumpPrewarm', ["pkm_return_fade_r140"]),
 ]
