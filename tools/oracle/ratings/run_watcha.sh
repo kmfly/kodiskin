@@ -1,6 +1,6 @@
 #!/bin/bash
 # R859: 왓챠 평점 DB 매일 수집·게시 (오라클 root crontab).
-#   50 4 * * * /opt/pkm-actor/src/tools/oracle/ratings/run_watcha.sh >> /opt/pkm-ratings/data/run_watcha.log 2>&1
+#   50 6 * * * /opt/pkm-actor/src/tools/oracle/ratings/run_watcha.sh >> /opt/pkm-ratings/data/run_watcha.log 2>&1
 # 브라우저(Playwright)는 도커 안에서만 돈다. 왓챠 접속만 NAS 중계(WATCHA_PROXY)로 나간다.
 # 설정: /opt/pkm-actor/.env (GITHUB_TOKEN) + /opt/pkm-ratings/.env (WATCHA_PROXY, WATCHA_PUBLISH)
 set -u
