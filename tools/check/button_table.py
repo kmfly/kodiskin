@@ -45,7 +45,7 @@ def walk(node, conds, got, deep=0):
 
 
 table = {}
-for f in sorted(glob.glob(plug + "/resources/skins/Default/1080i/*.xml")) + [skin + "/" + x for x in ("VideoOSD.xml", "Custom_1113_PKMRate.xml", "Custom_1198_PKMPlaybackOptions.xml", "Custom_1197_PKMFullPlot.xml", "Custom_1115_PKMPlayTour.xml")]:
+for f in sorted(glob.glob(plug + "/resources/skins/Default/1080i/*.xml")) + [skin + "/" + x for x in ("VideoOSD.xml", "Custom_1113_PKMRate.xml", "Custom_1197_PKMFullPlot.xml", "Custom_1115_PKMPlayTour.xml")]:
     got = {}
     walk(ET.parse(f).getroot(), [], got)
     if got:

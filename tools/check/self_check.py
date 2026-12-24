@@ -91,5 +91,17 @@ for p, t in sorted(FILES.items()):
             if isinstance(n, (ast.Import, ast.ImportFrom)) and getattr(n, "module", "") != "__future__":
                 bad += 1
                 print("%s:%d 맨 위 import 는 plexkm_home_window.py 에 두세요" % (os.path.basename(p), n.lineno))
+# 창은 모두 포커스 안전 코드를 거쳐야 한다: 포커스를 잃은 채로는 리모컨이 아무것도 못 한다.
+NO_FOCUS = {"_Hold", "SpeedHud", "TrickDialog", "PKMKodiExitCountdownDialogV2171", "PKMReturnFadeOverlayWindowV1505", "PKMUpdateProgressDialogV2169", "PlexKMHomeWindow"}       # 고를 것이 없는 화면
+noguard = 0
+for p, t in sorted(FILES.items()):
+    src = open(p, encoding="utf-8").read()
+    for c in ast.walk(t):
+        if isinstance(c, ast.ClassDef) and c.name not in NO_FOCUS and any("WindowXML" in ast.dump(b) for b in c.bases):
+            body = ast.get_source_segment(src, c) or ""
+            if "guard_key" not in body and ".guarded(" not in body and "@guarded(" not in body and "ensure_focus" not in body:
+                noguard += 1
+                print("%s %s: 포커스 안전 코드가 없음 (@guarded 를 붙이세요)" % (os.path.basename(p), c.name))
+bad += noguard
 print("없는 self 함수 %d개" % bad)
 sys.exit(1 if bad else 0)
