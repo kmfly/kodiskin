@@ -30,6 +30,7 @@ RULES = [
     ("open", "설정·YouTube·OTT 화면 열기", r'RunScript\([^"\']*(?:action=pkm_settings|pkm_open_screen_r628)', ["pkm_screens_r911"]),
     ("lost", "잃은 포커스 되찾기", r'import guard_key as|_pkm_guard_key', ["pkm_focus_audit"]),
     ("frames", "다른 스레드의 스택 읽기 (전체가 영원히 굳는다, R919)", r"_current_frames|_current_exceptions", []),
+    ("stop", "재생 멈춤 (파이썬 stop 은 전체를 20초 굳힌다, R920)", r"(?:\b\w*player\w*|\bpl|\bPlayer\(\))\.stop\(\)|executebuiltin\([\"']PlayerControl\(Stop\)", ["pkm_pause_rule_r883"]),
     ("gone", "지운 옛 코드", r'manual_preread|auto_preread|_pkm_open_return_video_fade_overlay_v1557\(|JumpPrewarm', ["pkm_return_fade_r140"]),
 ]
 
