@@ -29,6 +29,7 @@ RULES = [
     ("net", "네트워크 직접 접속", r"\burlopen\(|HTTPS?Connection\(|\burllib2\b", ["pkm_plex_client", "pkm_net_r909", "pkm_health_r491"]),
     ("open", "설정·YouTube·OTT 화면 열기", r'RunScript\([^"\']*(?:action=pkm_settings|pkm_open_screen_r628)', ["pkm_screens_r911"]),
     ("lost", "잃은 포커스 되찾기", r'import guard_key as|_pkm_guard_key', ["pkm_focus_audit"]),
+    ("frames", "다른 스레드의 스택 읽기 (전체가 영원히 굳는다, R919)", r"_current_frames|_current_exceptions", []),
     ("gone", "지운 옛 코드", r'manual_preread|auto_preread|_pkm_open_return_video_fade_overlay_v1557\(|JumpPrewarm', ["pkm_return_fade_r140"]),
 ]
 
