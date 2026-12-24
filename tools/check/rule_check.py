@@ -16,6 +16,7 @@ RULES = [
     # 이름, 무엇을 하는 코드인가, 찾을 글, 그 일을 맡은 공통 모듈
     ("spinner", "재생 멈춤 스피너 켜기·끄기", r'(?:set|clear)Property\("PlexKM\.Play\.Frozen\.R893"', ["pkm_frozen_spinner_r893"]),
     ("seek", "재생 위치 옮기기", r'\.seekTime\(', ["pkm_seek_quick"]),
+    ("arrive", "옮긴 장면이 나왔는지 판단", r'Player\.Seeking', ["pkm_seek_quick", "pkm_frozen_spinner_r893", "pkm_moved_r911"]),
     ("watch", "시청 기록 보내기", r'plex_request\(\s*"/:/(?:timeline|scrobble|unscrobble|progress)', ["pkm_playback"]),
     ("tmdb", "TMDB 에 묻기", r'plugin://plugin\.video\.themoviedb\.helper', ["pkm_tmdb_r898"]),
     ("return", "재생 뒤 돌아갈 화면", r'"PlexKM\.Playback\.ReturnInline\.', ["pkm_return_state_r896", "pkm_focus_audit"]),
@@ -26,6 +27,8 @@ RULES = [
     ("texture", "Kodi 그림 저장소 확인", r'Textures13|Textures\.GetTextures', ["pkm_texture_r900", "pkm_perf_extra_r270"]),
     ("play", "영상 재생 시작", r'executebuiltin\(\s*[\'"]PlayMedia|Player\(\)\.play\(|\b(?:pl|p|player|_player)\.play\(', ["pkm_play_start_r903"]),
     ("net", "네트워크 직접 접속", r"\burlopen\(|HTTPS?Connection\(|\burllib2\b", ["pkm_plex_client", "pkm_net_r909", "pkm_health_r491"]),
+    ("open", "설정·YouTube·OTT 화면 열기", r'RunScript\([^"\']*(?:action=pkm_settings|pkm_open_screen_r628)', ["pkm_screens_r911"]),
+    ("lost", "잃은 포커스 되찾기", r'import guard_key as|_pkm_guard_key', ["pkm_focus_audit"]),
     ("gone", "지운 옛 코드", r'manual_preread|auto_preread|_pkm_open_return_video_fade_overlay_v1557\(|JumpPrewarm', ["pkm_return_fade_r140"]),
 ]
 
