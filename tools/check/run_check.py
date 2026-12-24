@@ -29,7 +29,8 @@ def imports(path):
     tree = ast.parse(open(path, encoding="utf-8-sig").read())
     soft = set()
     for node in ast.walk(tree):
-        if isinstance(node, ast.Try) and node.handlers:
+        # 대신할 import 가 있어야 봐준다. 기록만 남기고 넘어가는 것은 그 일을 조용히 안 하게 된다 (R912: YouTube 막힘 검사)
+        if isinstance(node, ast.Try) and any(isinstance(y, (ast.Import, ast.ImportFrom)) for h in node.handlers for x in h.body for y in ast.walk(x)):
             for x in node.body:
                 soft.update(id(y) for y in ast.walk(x))
     for node in ast.walk(tree):
@@ -78,7 +79,7 @@ for name in sorted(called):
             bad += 1
             break
     # 함수 안에서 부르는 것, 이어서 부르는 모듈이 쓰는 것도 경로가 없으면 실패한다
-    if "sys.path.insert(0," not in text:
+    if not re.search(r"sys\.path\.insert\(0, (?:_ROOT|addon_root|root)\)", text):       # 다른 애드온의 폴더를 넣은 것은 소용없다
         who = needs_root(os.path.basename(name)[:-3])
         if who:
             print("경로를 잡지 않음: %s (%s 가 resources.lib 를 씀)" % (name, who))
