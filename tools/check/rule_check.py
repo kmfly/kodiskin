@@ -31,6 +31,9 @@ RULES = [
     ("lost", "잃은 포커스 되찾기", r'import guard_key as|_pkm_guard_key', ["pkm_focus_audit"]),
     ("frames", "다른 스레드의 스택 읽기 (전체가 영원히 굳는다, R919)", r"_current_frames|_current_exceptions", []),
     ("stop", "재생 멈춤 (파이썬 stop 은 전체를 20초 굳힌다, R920)", r"(?:\b\w*player\w*|\bpl|\bPlayer\(\))\.stop\(\)|executebuiltin\([\"']PlayerControl\(Stop\)", ["pkm_pause_rule_r883"]),
+    ("save", "json 저장 (dump 는 글자마다 파이썬이 돌아 큰 파일에서 화면이 늦는다. f.write(json.dumps()) 로, R921)", r"json\.dump\((?![^\n]*(?:indent|section_order|open\())", []),
+    ("card", "창 목록의 카드 만들기 (화면 잠금 없이 만들어야 끊기지 않는다, R921)", r"xbmcgui\.ListItem\((?:label=|\"\"|r\.label)",
+     ["pkm_livectl_r869", "pkm_default_impl", "pkm_musicvideo", "pkm_video_folder"]),
     ("gone", "지운 옛 코드", r'manual_preread|auto_preread|_pkm_open_return_video_fade_overlay_v1557\(|JumpPrewarm', ["pkm_return_fade_r140"]),
 ]
 
