@@ -17,7 +17,8 @@
 
 명령: build / publish / run (build 후 PUBLISH=1 이면 publish) / status / test <제목> [연도] [movie|show] / probe
 환경: GITHUB_TOKEN, PUBLISH(0/1), WATCHA_PROXY, PLEX_URL, PLEX_TOKEN, NEW_LIMIT, REFRESH_LIMIT,
-      WATCHA_DELAY(기본 1.5), WATCHA_JITTER(기본 1.0), SKIP_SECTIONS(쉼표, 기본 "성인,adult,jav,19금"), DATA_DIR(기본 /opt/pkm-ratings/data)
+      WATCHA_DELAY(기본 1.5), WATCHA_JITTER(기본 1.0), WATCHA_STALL_SEC(기본 600), WATCHA_CRAWL_HOURS(기본 3),
+      RUN_SINCE(run_watcha.sh 가 넣음: 다시 시작할 때 이미 한 몫을 뺀다), SKIP_SECTIONS(쉼표, 기본 "성인,adult,jav,19금"), DATA_DIR(기본 /opt/pkm-ratings/data)
 """
 from __future__ import print_function
 
@@ -31,6 +32,7 @@ import re
 import shutil
 import sqlite3
 import sys
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -265,8 +267,59 @@ def pause(i):
         time.sleep(60)
 
 
+STALL_EXIT = 75   # run_watcha.sh 가 이 값을 보면 새 브라우저로 이어서 다시 돌린다
+
+
+class Watchdog(object):
+    """한 작품에서 너무 오래 멈추면 프로세스를 끝낸다 (12-26: 크롬 페이지 프로세스가 사라지자
+    시간 제한이 없는 content()/all() 이 답을 끝없이 기다려 28시간 멈춤). 저장은 작품마다 끝나 있어 이어서 할 수 있다."""
+    def __init__(self):
+        self.limit = env_int("WATCHA_STALL_SEC", 600)
+        self.key, self.at, self.on = None, time.time(), True
+        t = threading.Thread(target=self._run)
+        t.daemon = True
+        t.start()
+
+    def beat(self, key):
+        self.key, self.at = key, time.time()
+
+    def stop(self):
+        self.on = False
+
+    def _run(self):
+        while self.on:
+            time.sleep(5)
+            if self.on and time.time() - self.at > self.limit:
+                log("멈춤 감지: %d초 동안 진행 없음 (%s) — 끝내고 새 브라우저로 이어서" % (self.limit, self.key))
+                try:   # 같은 작품에서 또 멈추지 않게 순서를 뒤로
+                    d = sqlite3.connect(OUT, timeout=10)
+                    d.execute("UPDATE watcha_ratings SET updated_at=? WHERE rating_key=?", (W.now_text(), self.key))
+                    d.commit()
+                except Exception:
+                    pass
+                os._exit(STALL_EXIT)
+
+
 def crawl(c, b):
+    dog = Watchdog()
+    try:
+        _crawl(c, b, dog)
+    finally:
+        dog.stop()
+
+
+def _crawl(c, b, dog):
     new_limit, ref_limit = env_int("NEW_LIMIT", 600), env_int("REFRESH_LIMIT", 200)
+    since = os.environ.get("RUN_SINCE", "").strip()   # 'YYYY-MM-DD HH:MM:SS'
+    end = time.time() + env_int("WATCHA_CRAWL_HOURS", 3) * 3600
+    if since:
+        end -= max(0, time.time() - time.mktime(time.strptime(since, "%Y-%m-%d %H:%M:%S")))
+        done = c.execute("SELECT COUNT(*) FROM watcha_ratings WHERE updated_at>=? AND COALESCE(match_status,'PENDING')<>'PENDING'",
+                         (since,)).fetchone()[0]
+        if done:
+            log("이어서: 이번에 이미 한 것", done)
+            ref_limit = max(0, ref_limit - max(0, done - new_limit))
+            new_limit = max(0, new_limit - done)
     timeout_ms = 10000
     todo = c.execute("SELECT rating_key,title,COALESCE(original_title,''),year,COALESCE(section_id,''),COALESCE(media_type,'movie') "
                      "FROM watcha_ratings WHERE match_status IS NULL OR match_status='PENDING' ORDER BY updated_at LIMIT ?",
@@ -274,6 +327,10 @@ def crawl(c, b):
     log("새 작품 찾기:", len(todo))
     stat, fail, t0 = {}, 0, time.time()
     for i, (rk, t, ot, y, sec, kind) in enumerate(todo, 1):
+        if time.time() > end:
+            log("시간 제한 — 남은 작품은 다음 날")
+            break
+        dog.beat(rk)
         if i % 25 == 0:
             b.reset()
         set_kind(kind)
@@ -299,6 +356,10 @@ def crawl(c, b):
     t0 = time.time()
     log("기존 평점 다시 받기 시작:", len(rows))
     for i, (rk, code, kind) in enumerate(rows, 1):
+        if time.time() > end:
+            log("시간 제한 — 남은 평점은 다음 날")
+            break
+        dog.beat(rk)
         if i % 25 == 0:
             b.reset()
         try:

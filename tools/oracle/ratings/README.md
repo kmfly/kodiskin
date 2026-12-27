@@ -5,6 +5,8 @@
 | 씨네21 | 7일 | `run_cine21.sh` → `cine21_build.py` |
 | 왓챠 | 매일 | `run_watcha.sh` → 도커(Playwright) 안 `watcha_build.py` |
 
+왓챠 수집이 한 작품에서 10분 넘게 멈추면 스스로 끝내고 새 브라우저로 이어서 한다 (최대 4번). 수집은 3시간, 전체는 4시간까지 (2026-12-27).
+
 왓챠는 클라우드 IP 를 막아서, 왓챠 접속만 집 NAS 를 거쳐 나간다 (Tailscale + SOCKS5). 오라클의 다른 통신은 그대로.
 
 ## 1. NAS
