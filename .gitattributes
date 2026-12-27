@@ -1,3 +1,7 @@
 # addon_list.xml md5 must match the exact bytes on GitHub: never convert line endings
 Plexkm.KM/addon_list.xml -text
 Plexkm.KM/addon_list.xml.md5 -text
+# subtitle helper: the setup file needs CRLF, the engine runs on Linux and needs LF
+subtitle/*.bat -text
+subtitle/README.txt -text
+subtitle/*.py text eol=lf
