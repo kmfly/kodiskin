@@ -20,7 +20,7 @@ RULES = [
     ("watch", "시청 기록 보내기", r'plex_request\(\s*"/:/(?:timeline|scrobble|unscrobble|progress)', ["pkm_playback"]),
     ("tmdb", "TMDB 에 묻기", r'plugin://plugin\.video\.themoviedb\.helper', ["pkm_tmdb_r898"]),
     ("return", "재생 뒤 돌아갈 화면", r'"PlexKM\.Playback\.ReturnInline\.', ["pkm_return_state_r896", "pkm_focus_audit"]),
-    ("plex", "Plex 에 직접 접속", r'"X-Plex-Token"\s*:|X-Plex-Token=', ["pkm_plex_client", "pkm_picture_r900", "pkm_token_import", "pkm_profile_r82", "pkm_live_sub_r930"]),      # live_sub: 직접 접속하지 않고 자막 서버에 건넨다
+    ("plex", "Plex 에 직접 접속", r'"X-Plex-Token"\s*:|X-Plex-Token=', ["pkm_plex_client", "pkm_plex_multi_r950", "pkm_picture_r900", "pkm_token_import", "pkm_profile_r82", "pkm_live_sub_r930"]),      # live_sub: 직접 접속하지 않고 자막 서버에 건넨다
     ("bar", "이어보기 진행바", r'PlexKM\.ResumeBar|resume_composite|ResumeProgressComposite', ["pkm_poster_bar_r899"]),
     ("dialog", "Kodi 순정 창·알림", r'xbmcgui\.Dialog\(\)|DialogProgress|\bNotification\(', ["pkm_dialog_r901", "pkm_notify"]),
     ("db", "DB 직접 열기", r"\bsqlite3\.connect\(", ["pkm_ro_db_r882", "pkm_db_r909", "pkm_perf_extra_r270"]),
