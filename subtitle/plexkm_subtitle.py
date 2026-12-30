@@ -379,7 +379,20 @@ def sounds(src, start):
         for other in box.streams:
             if other is not track:
                 other.discard = av.stream.Discard["all"]           # 화면 데이터는 건너뛴다 (mp4 는 아예 받지 않는다)
-        flat, middle = None, None
+        flat, middle, shape = None, None, None
+
+        def fit(frame):
+            """이 소리 설정에 맞는 변환기. 방송 녹화나 광고를 이어 붙인 파일은 도중에 채널 수나 샘플레이트가 바뀐다."""
+            names = [c.name for c in frame.layout.channels]
+            middle = names.index("FC") if "FC" in names and len(names) > 2 else None
+            return av.AudioResampler(format="fltp" if middle is not None else "s16", layout=frame.layout.name if middle is not None else "mono", rate=RATE), middle
+
+        def mono(out, middle):
+            pcm = out.to_ndarray()
+            if middle is None:
+                return pcm.reshape(-1).astype(np.float32) / 32768.0
+            # 5.1: 말은 가운데에 있다. 양옆은 조금만 섞는다 (말이 옆에만 있는 파일도 있다)
+            return np.clip(pcm[middle] + 0.35 * (pcm[0] + pcm[1]), -1.0, 1.0).astype(np.float32)
         for packet in box.demux(track):
             try:
                 frames = packet.decode()
@@ -389,16 +402,19 @@ def sounds(src, start):
                 t = frame.time
                 if t is None or t - zero + frame.samples / frame.sample_rate <= start:
                     continue
-                if flat is None:
-                    names = [c.name for c in frame.layout.channels]
-                    middle = names.index("FC") if "FC" in names and len(names) > 2 else None
-                    flat = av.AudioResampler(format="fltp" if middle is not None else "s16", layout=frame.layout.name if middle is not None else "mono", rate=RATE)
-                for out in flat.resample(frame):
-                    pcm = out.to_ndarray()
-                    if middle is None:
-                        yield t - zero, pcm.reshape(-1).astype(np.float32) / 32768.0
-                    else:                       # 5.1: 말은 가운데에 있다. 양옆은 조금만 섞는다 (말이 옆에만 있는 파일도 있다)
-                        yield t - zero, np.clip(pcm[middle] + 0.35 * (pcm[0] + pcm[1]), -1.0, 1.0).astype(np.float32)
+                now = frame.format.name, frame.layout.name, frame.sample_rate
+                if now != shape:
+                    if flat is not None:                        # 앞 변환기에 남은 몇 천분의 1초
+                        for out in flat.resample(None):
+                            yield t - zero, mono(out, middle)
+                    (flat, middle), shape = fit(frame), now
+                try:
+                    outs = flat.resample(frame)
+                except ValueError:                              # 위의 셋은 같은데 다른 것이 바뀌었다. 새로 만들어 한 번 더
+                    flat, middle = fit(frame)
+                    outs = flat.resample(frame)
+                for out in outs:
+                    yield t - zero, mono(out, middle)
     finally:
         box.close()
 
