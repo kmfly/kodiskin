@@ -17,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
 V = 1
+ENGINE = "R0146"                     # 엔진을 고칠 때마다 올린다. 켤 때와 실패했을 때 로그에 찍힌다
 PORT, FIND = 8951, 8952
 MODEL = "Zoont/faster-whisper-large-v3-turbo-int8-ct2"
 RATE = 16000
@@ -362,8 +363,8 @@ def picture_hole(src, at, size):
     return 0.0
 
 
-def sounds(src, start):
-    """start 초부터 (시각, 16kHz 소리) 를 차례로."""
+def sounds(src, start, skipped=lambda what: None):
+    """start 초부터 (시각, 16kHz 소리) 를 차례로. 바꾸지 못하는 토막은 건너뛰고 skipped 로 알린다 (빠진 자리는 받는 쪽이 빈 소리로 채운다)."""
     import av
     import numpy as np
     box = av.open(src, mode="r", buffer_size=32768)
@@ -393,28 +394,47 @@ def sounds(src, start):
                 return pcm.reshape(-1).astype(np.float32) / 32768.0
             # 5.1: 말은 가운데에 있다. 양옆은 조금만 섞는다 (말이 옆에만 있는 파일도 있다)
             return np.clip(pcm[middle] + 0.35 * (pcm[0] + pcm[1]), -1.0, 1.0).astype(np.float32)
+
+        def turn(frame):
+            """토막 하나를 바꾼 것들. frame 이 None 이면 변환기에 남은 몇 천분의 1초."""
+            return [mono(out, middle) for out in flat.resample(frame) if out is not None]
+        first, good = None, False
         for packet in box.demux(track):
             try:
                 frames = packet.decode()
             except av.error.InvalidDataError:
                 continue
             for frame in frames:
-                t = frame.time
-                if t is None or t - zero + frame.samples / frame.sample_rate <= start:
-                    continue
-                now = frame.format.name, frame.layout.name, frame.sample_rate
-                if now != shape:
-                    if flat is not None:                        # 앞 변환기에 남은 몇 천분의 1초
-                        for out in flat.resample(None):
-                            yield t - zero, mono(out, middle)
-                    (flat, middle), shape = fit(frame), now
+                t, now = frame.time, None
                 try:
-                    outs = flat.resample(frame)
-                except ValueError:                              # 위의 셋은 같은데 다른 것이 바뀌었다. 새로 만들어 한 번 더
-                    flat, middle = fit(frame)
-                    outs = flat.resample(frame)
-                for out in outs:
-                    yield t - zero, mono(out, middle)
+                    if t is None or t - zero + frame.samples / frame.sample_rate <= start:
+                        continue
+                    now = frame.format.name, frame.layout.name, frame.sample_rate
+                    parts = []
+                    if now != shape:
+                        if flat is not None:
+                            try:
+                                parts = turn(None)
+                            except Exception:                   # 남은 것은 버려도 된다
+                                pass
+                        (flat, middle), shape = fit(frame), now
+                    try:
+                        parts += turn(frame)
+                    except Exception:                           # 새로 만들어 한 번 더
+                        flat, middle = fit(frame)
+                        parts += turn(frame)
+                except Exception as exc:                        # 이 토막만 버린다. 다음 토막은 변환기를 새로 만들어 본다
+                    flat = shape = None
+                    skipped("%s %s: %s" % (now, type(exc).__name__, str(exc)[:80]))
+                    first = t if first is None else first
+                    if not good and t is not None and t - first > 300:
+                        raise                                   # 5분 내내 하나도 못 바꿨다. 까닭을 알린다
+                    continue
+                good = good or bool(parts)
+                for part in parts:
+                    yield t - zero, part
+        if first is not None and not good:
+            raise ValueError("소리를 하나도 바꾸지 못했습니다")
     finally:
         box.close()
 
@@ -982,12 +1002,20 @@ class Job:
                 self.turn += 1
             raise EOFError
 
+    skips = 0
+
+    def _skipped(self, what):
+        """바꾸지 못해 건너뛴 소리 토막. 처음 한 번만 적고, 모두 몇 개인지는 끝날 때 적는다."""
+        self.skips += 1
+        if self.skips == 1:
+            self.box.say("  바꾸지 못하는 소리 토막을 건너뜁니다: %s" % what)
+
     def _listen_at(self, at):
         """at 초부터 말이 6초 넘게 나올 때까지(길어야 90초) 듣고 어느 말인지 본다."""
         import numpy as np
         src, buf, have, mark = Remote(self.url, self.headers, self.size, lambda: self._alive(self.turn)), [], 0.0, 8.0
         try:
-            for _, part in sounds(src, at):
+            for _, part in sounds(src, at, self._skipped):
                 buf.append(part)
                 have += len(part) / RATE
                 if have >= mark:
@@ -1048,12 +1076,12 @@ class Job:
             self.cues, self.spans, self.ver, self.state, self.why = [], [], self.ver + 1, "못 함", "다른 언어"
             self.box.say("  한국어가 아닌 영상입니다 (%s)" % exc)
         except Exception as exc:
-            self.state, self.why = "못 함", "%s: %s" % (type(exc).__name__, str(exc)[:160])
+            self.state, self.why = "못 함", "%s: %s (%s)" % (type(exc).__name__, str(exc)[:160], ENGINE)
         finally:
             stay_awake(False)
             self.box.status(any(j is not self and j.thread.is_alive() for j in list(self.box.jobs.values())))
             self._save()
-            self.box.say("  %s: 자막 %d장%s" % (self.state, len(self.cues), "  " + self.why if self.why else ""))
+            self.box.say("  %s: 자막 %d장%s%s" % (self.state, len(self.cues), "  " + self.why if self.why else "", "  걸러낸 소리 토막 %d개" % self.skips if self.skips else ""))
     fails = 0
 
     def _hole(self, at, size):
@@ -1148,7 +1176,7 @@ class Job:
 
         def pull():
             try:
-                for item in sounds(src, start):
+                for item in sounds(src, start, self._skipped):
                     while True:
                         if not self._alive(turn):
                             return
@@ -1383,7 +1411,7 @@ class Box:
         self.used_at = time.time()
         threading.Thread(target=self.rest, daemon=True).start()
         self.status(False)
-        self.say("준비됐습니다 (%s)" % self.device)
+        self.say("준비됐습니다 (%s, %s)" % (self.device, ENGINE))
 
     def hear(self, audio, live=lambda: True, peek=None):
         """([(시작, 끝, 낱말)], 말소리 초). peek: 첫 창을 계산한 것을 받아 볼 것. 참을 돌려주면 듣지 않고 그만둔다."""
