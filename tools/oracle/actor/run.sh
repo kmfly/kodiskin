@@ -45,5 +45,6 @@ fi
 
 $PY merge
 $PY publish-if-due
+$PY translate-flag
 $PY status
 say "끝"

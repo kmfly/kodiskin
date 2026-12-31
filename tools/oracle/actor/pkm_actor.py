@@ -38,6 +38,7 @@ MASTER = B.MASTER
 DIST = os.path.join(DATA, "dist", "actor_ko_master.db")
 CODE_REPO, ASSET_REPO, BRANCH = "kmfly/kodiskin", "kmfly/PKM-Ratings", "actor-db"
 MANIFEST_PATH = "Plexkm.KM/actor/manifest.json"
+LATE_DAYS = 2.5             # 새벽마다 한 번 도니 세 번째 실패한 밤에 표시된다
 PLEX_URL = os.environ.get("PLEX_URL", "http://127.0.0.1:32400").rstrip("/")
 TG = "translategemma:12b"
 log = B.log
@@ -358,6 +359,8 @@ def cmd_translate_gemini():
         w.close()
         log("  됨 %d, 못 씀 %d, 못 물음 %d" % (n[1], n[0], len(rows) - n[0] - n[1]))
     log("Gemini %d번 씀%s" % (g.sent, ". 멈춘 까닭: " + g.why if g.why else ""))
+    if g.got:
+        meta(d, "translate_ok", int(time.time()))
     return 0
 
 
@@ -565,6 +568,36 @@ def cmd_publish(force=False):
     publish(d, man, rows)
 
 
+def cmd_translate_flag():
+    """번역이 사흘 밤째 안 되면 manifest 에 표시한다. PlexKM 설정 > 정보의 '배우 DB' 색이 바뀐다 (글은 없음, KM 12-31).
+    상태가 바뀐 날에만 한 번 올린다. DB 의 sha 는 그대로라 기기가 DB 를 다시 받지 않는다."""
+    d = work()
+    ok = float(meta(d, "translate_ok") or 0)
+    if os.environ.get("TRANSLATOR") != "gemini" or not any(pending(d)) or not ok:
+        ok = time.time()
+        meta(d, "translate_ok", int(ok))
+    late = time.time() - ok > LATE_DAYS * 86400
+    if late:
+        log("번역이 멈춰 있음: 마지막으로 된 때", time.strftime("%m-%d %H:%M", time.localtime(ok)))
+    if late == (meta(d, "translate_late") == "1") or os.environ.get("PUBLISH", "0") != "1":
+        return
+    try:
+        cur = gh("/repos/%s/contents/%s" % (CODE_REPO, MANIFEST_PATH))
+        mf = json.loads(base64.b64decode(cur["content"]))
+        if late != (mf["actor"].get("translate_late") is True):
+            if late:
+                mf["actor"]["translate_late"] = True
+            else:
+                mf["actor"].pop("translate_late", None)
+            gh("/repos/%s/contents/%s" % (CODE_REPO, MANIFEST_PATH), "PUT", {
+                "message": "actor DB 번역 상태: %s" % ("멈춤" if late else "정상"), "sha": cur["sha"],
+                "content": base64.b64encode((json.dumps(mf, ensure_ascii=False, indent=2) + "\n").encode()).decode()})
+        meta(d, "translate_late", "1" if late else "0")
+        log("번역 상태 표시:", "멈춤" if late else "정상")
+    except Exception as e:                      # 못 올렸으면 내일 다시
+        log("번역 상태를 올리지 못함:", type(e).__name__)
+
+
 def cmd_status():
     d = work()
     for t in ("want", "found", "person", "wiki", "names", "names2", "bio", "items"):
@@ -590,6 +623,8 @@ def main():
         cmd_merge()
     elif a[0] == "publish-if-due":
         cmd_publish()
+    elif a[0] == "translate-flag":
+        cmd_translate_flag()
     elif a[0] == "publish-now":
         cmd_publish(force=True)
     else:

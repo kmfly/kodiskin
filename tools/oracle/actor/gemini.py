@@ -2,14 +2,15 @@
 """배우 이름·소개를 Gemini 무료 모델로 (KM 2026-12-31). Plex 를 멈추지 않고, 글만 주고받는다.
 
 보내는 것: TMDB 에 공개된 배우 이름, 출생지, 영어 소개, 출연작의 한국 제목. 열쇠는 .env 의 GEMINI_API_KEY (KM 개인 무료 열쇠).
-무료만 쓴다: 모델은 아래 하나로 정해 두고, 하루 한도가 차면 멈추고 다음 날 이어서 한다. 유료로 넘어가지 않는다.
+무료만 쓴다: 하루 한도가 차면 멈추고 다음 날 이어서 한다. 유료로 넘어가지 않는다.
+모델이 없어졌거나 무료에서 빠졌을 때만 다음 모델로 넘어간다. .env 의 GEMINI_MODELS 로 바꿀 수 있다 (쉼표로 나눔, 무료 모델만).
 """
 import http.client, json, os, re, threading, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 import translator as T
 
-MODEL = "gemini-3.5-flash-lite"
+MODELS = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
 BASE = "https://generativelanguage.googleapis.com/v1beta/models/"
 GAP_S = 4.5                 # 무료는 1분에 15번까지
 BUSY_S = (5, 15, 40, 60)    # 붐빈다는 답(503), 끊김: 이만큼 쉬고 다시
@@ -42,7 +43,8 @@ class Gemini:
         if not self.key:
             raise Stop("GEMINI_API_KEY 가 없습니다 (.env)")
         self.log, self.limit, self.end = log, limit, time.monotonic() + minutes * 60
-        self.sent = 0
+        self.models = [m for m in re.split(r"[,\s]+", os.environ.get("GEMINI_MODELS", "")) if m] or list(MODELS)
+        self.sent = self.got = 0    # 보낸 횟수, 읽을 수 있는 답을 받은 횟수
         self.why = ""               # 멈춘 까닭. 다른 스레드도 이것을 보고 멈춘다
         self._lock, self._next = threading.Lock(), 0.0
 
@@ -66,6 +68,16 @@ class Gemini:
         self.why = self.why or why
         raise Stop(self.why)
 
+    def _gone(self, model, why):
+        """이 모델은 이제 못 쓴다. 다음 모델로. 남은 것이 없으면 멈춘다."""
+        with self._lock:
+            if model in self.models:                # 다른 스레드가 먼저 넘겼으면 그대로
+                self.models.remove(model)
+                self.log("  Gemini 모델 %s 를 쓸 수 없음 (%s). 다음 모델: %s" % (model, why, self.models[0] if self.models else "없음"))
+            left = bool(self.models)
+        if not left:
+            self._stop("쓸 수 있는 Gemini 모델이 없음: .env 의 GEMINI_MODELS 에 지금 있는 무료 모델 이름을 적어 주세요")
+
     def ask(self, rule, people, field, think=False, temperature=0.2):
         """{id: 글}. 답이 깨졌거나 막혔으면 ValueError, 오늘 더 못 하면 Stop."""
         config = {"temperature": temperature, "responseMimeType": "application/json", "responseSchema": {
@@ -75,25 +87,36 @@ class Gemini:
             config["thinkingConfig"] = {"thinkingLevel": "high"}
         body = json.dumps({"systemInstruction": {"parts": [{"text": rule}]}, "generationConfig": config,
                            "contents": [{"role": "user", "parts": [{"text": json.dumps(people, ensure_ascii=False)}]}]}).encode("utf-8")
-        wait = 0.0
-        for n in range(len(BUSY_S) + 1):
+        wait, n = 0.0, 0
+        while n <= len(BUSY_S):
             self._turn(wait)
-            why, wait = "", BUSY_S[min(n, len(BUSY_S) - 1)]
             try:
-                q = urllib.request.Request(BASE + MODEL + ":generateContent", body,
+                model = self.models[0]
+            except IndexError:                      # 다른 스레드가 마지막 모델까지 지웠다
+                self._stop("쓸 수 있는 Gemini 모델이 없음")
+            why, wait = "", BUSY_S[min(n, len(BUSY_S) - 1)]
+            n += 1
+            try:
+                q = urllib.request.Request(BASE + model + ":generateContent", body,
                                            {"Content-Type": "application/json", "x-goog-api-key": self.key})
                 with urllib.request.urlopen(q, timeout=ASK_S) as r:
-                    return self._read(r.read(), people, field)
+                    out = self._read(r.read(), people, field)
+                self.got += 1
+                return out
             except urllib.error.HTTPError as e:
                 text = e.read().decode("utf-8", "replace")
                 why = "HTTP %d" % e.code
+                if e.code == 404 or (e.code == 429 and re.search(r"limit: 0\b", text)):      # 없어짐, 무료에서 빠짐
+                    self._gone(model, why)
+                    wait, n = 0.0, 0
+                    continue
                 if e.code == 429 and "PerDay" in text:
                     self._stop("오늘 무료 한도를 다 씀 (한국 시간 오후 5시쯤 다시 참)")
                 if e.code == 429:
                     m = re.search(r'"retryDelay":\s*"(\d+)', text)
                     wait = min(90, int(m.group(1)) + 1) if m else 60
-                elif e.code in (400, 401, 403, 404):
-                    self._stop("Gemini 가 거절함 (HTTP %d): 열쇠나 모델을 확인해 주세요" % e.code)
+                elif e.code in (400, 401, 403):
+                    self._stop("Gemini 가 거절함 (HTTP %d): 열쇠를 확인해 주세요" % e.code)
             except (OSError, http.client.HTTPException) as e:       # 끊김, 늦음
                 why = type(e).__name__
             self.log("  Gemini %s, %d초 쉬고 다시" % (why, wait))
