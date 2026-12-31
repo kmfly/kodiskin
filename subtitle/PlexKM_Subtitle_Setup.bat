@@ -68,7 +68,7 @@ for part in s.split("\n#" + "=FILE= ")[1:]:
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(body)
 #=END=
-#=FILE= core.py a1ce676cc143303b047dd0357c69d7585ea673a48b5d4ecf957559fe1d3c4ef3
+#=FILE= core.py 6837e7cf02e5b5797006fc5b6a7e49ef958f6b140728b0c561e508ac22bbc8c3
 # -*- coding: utf-8 -*-
 """PlexKM 자막 도우미 (Windows): 사양 확인, 받기, 설치, 방화벽, 자동 시작, 제거. 화면은 ui.py.
 
@@ -77,7 +77,8 @@ for part in s.split("\n#" + "=FILE= ")[1:]:
   data\\     account.txt, 만든 자막              download\\  받는 중인 것 (끝나면 지운다)      log.txt
 받을 것의 주소·크기·지문은 lock.json 에 못 박혀 있다. 지문이 다르면 쓰지 않는다.
 """
-import ctypes, hashlib, json, os, re, secrets, shutil, socket, subprocess, sys, time, winreg, zipfile
+import ctypes, hashlib, json, os, re, secrets, shutil, socket, subprocess, sys, threading, time, winreg, zipfile
+from concurrent import futures
 from ctypes import wintypes as w
 
 APP = os.path.dirname(os.path.abspath(__file__))
@@ -94,6 +95,7 @@ NAME = "PlexKM 자막 도우미" + TEST
 RULE = "PlexKM Subtitle" + TEST
 REG = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\PlexKM Subtitle" + TEST
 SYS = os.path.join(os.environ["SystemRoot"], "System32")
+SAME = 4                                                # 함께 받는 파일 수
 QUIET = 0x08000000                                      # 검은 창을 띄우지 않는다
 MENU = os.path.join(os.environ["APPDATA"], r"Microsoft\Windows\Start Menu\Programs")
 LINK_MENU, LINK_START = os.path.join(MENU, NAME + ".lnk"), os.path.join(MENU, "Startup", NAME + ".lnk")
@@ -276,29 +278,55 @@ def unpack(path, item):
 
 
 def install(with_gpu, tell, stopped):
-    """빠진 것을 받아 푼다. tell(글, 받은 바이트, 전체 바이트)"""
-    items = missing(with_gpu)
-    total, before = sum(i["size"] for i in items), 0
+    """빠진 것을 함께 받고(SAME 개씩), 다 받은 것부터 차례로 푼다. tell(글, 받은 바이트, 전체 바이트)"""
+    items = sorted(missing(with_gpu), key=lambda i: -i["size"])         # 큰 것부터: 마지막에 큰 것 하나만 남지 않게
+    total = sum(i["size"] for i in items)
     free = shutil.disk_usage(HOME).free
     if items and free < room(items):
         raise Trouble("저장 공간이 모자랍니다. %.1fGB가 필요한데 %.1fGB 남아 있습니다." % (room(items) / 1e9, free / 1e9))
-    have = installed()
-    for item in items:
-        what = "인식 모델" if "model" in item else "그래픽카드 라이브러리" if item["for"] == "gpu" else "필요한 라이브러리"
-        path = fetch(item, lambda got, b=before: tell(what + " 받는 중", b + got, total), stopped)
-        before += item["size"]
-        if "model" in item:
-            os.makedirs(os.path.dirname(item["model"]), exist_ok=True)
-            os.replace(path, item["model"])
-        else:
-            tell(what + " 설치 중", before, total)
-            have.pop(item["file"], None)
-            unpack(path, item)
-            have[item["file"]] = item["sha256"]
-            with open(DONE + ".new", "w", encoding="utf-8") as fh:
-                json.dump(have, fh, indent=1)
-            os.replace(DONE + ".new", DONE)
-            os.remove(path)
+    have, got, broke = installed(), [0] * len(items), threading.Event()
+
+    def kind(item):
+        return "인식 모델" if "model" in item else "그래픽카드 라이브러리" if item["for"] == "gpu" else "필요한 라이브러리"
+
+    def bring(n):
+        def step(size):
+            got[n] = size
+            now = [i for i, g in zip(items, got) if 0 < g < i["size"]]
+            tell(", ".join(dict.fromkeys(kind(i) for i in now or [items[n]])) + " 받는 중", sum(got), total)
+        try:
+            return n, fetch(items[n], step, lambda: stopped() or broke.is_set())
+        except BaseException:
+            broke.set()                                 # 하나가 안 되면 나머지도 멈춘다. 받은 것은 남는다
+            raise
+
+    wrong = None
+    with futures.ThreadPoolExecutor(SAME) as pool:
+        for job in futures.as_completed([pool.submit(bring, n) for n in range(len(items))]):
+            try:
+                n, path = job.result()
+                item = items[n]
+                if wrong:
+                    continue
+                if "model" in item:
+                    os.makedirs(os.path.dirname(item["model"]), exist_ok=True)
+                    os.replace(path, item["model"])
+                    continue
+                if sum(got) >= total:                   # 아직 받는 것이 있으면 그 글을 그대로 둔다
+                    tell(kind(item) + " 설치 중", total, total)
+                have.pop(item["file"], None)
+                unpack(path, item)
+                have[item["file"]] = item["sha256"]
+                with open(DONE + ".new", "w", encoding="utf-8") as fh:
+                    json.dump(have, fh, indent=1)
+                os.replace(DONE + ".new", DONE)
+                os.remove(path)
+            except BaseException as exc:
+                broke.set()
+                if wrong is None or isinstance(wrong, Stop) and not isinstance(exc, Stop):      # 뒤따라 멈춘 것 말고 진짜 까닭을 알린다
+                    wrong = exc
+    if wrong:
+        raise wrong
     refs = os.path.join(model_dir(), "refs")
     os.makedirs(refs, exist_ok=True)
     with open(os.path.join(refs, "main"), "w") as fh:
@@ -465,7 +493,7 @@ def icon(path):
     with open(path, "wb") as fh:
         fh.write(head + b"".join(d for _n, d in shots))
 #=EOF=
-#=FILE= ui.py 3a151a5921f01fd103ff945823c97a8b7ba3d74d132e008597eae8fb83241745
+#=FILE= ui.py 490e78c5f28fcaa61f53d40be99d23e4a8fd5ac3c77742eaf64cea8e825ff816
 # -*- coding: utf-8 -*-
 """PlexKM 자막 도우미 (Windows) 화면: 설치 창, 알림 영역 아이콘, 상태 창, 제거.
   pythonw ui.py            상태 창을 연다 (켜져 있지 않으면 켠다)      --quiet  알림 영역에만
@@ -479,11 +507,12 @@ from tkinter import messagebox, ttk
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import core
 
-VERSION = "1.0.0"
+VERSION = "1.0.2"
 U, K, S = ctypes.WinDLL("user32", use_last_error=True), ctypes.WinDLL("kernel32", use_last_error=True), ctypes.WinDLL("shell32")
 ENGINE = os.path.join(core.APP, "plexkm_subtitle.py")
 FONT, INK, SOFT, POINT = "Malgun Gothic", "#1f1f1f", "#6b6b6b", "#c96a00"
-GUIDE = "TV에서 이렇게 하세요\n\n1.  PlexKM설정 › 실시간 자막 › 자막 서버를 누릅니다\n2.  목록에서 이 PC(%s)를 고릅니다\n3.  아래 비밀번호를 넣습니다"
+GUIDE = "PlexKM이 설치된 안드로이드 기기에서 이렇게 하세요\n\n1.  PlexKM설정 › 실시간 자막 › 자막 서버를 누릅니다\n2.  목록에서 이 PC(%s)를 고릅니다\n3.  아래 비밀번호를 넣습니다"
+NEXT = "PlexKM 화면에서 이어서 하세요\n\n1.  화면에 떠 있는 [자막 서버 찾기]를 누릅니다\n2.  목록에서 이 PC(%s)를 고릅니다\n3.  아래 비밀번호를 넣습니다"
 
 
 # ------------------------------------------------------------ 창 만들기 도움
@@ -520,10 +549,18 @@ def buttons(parent):
     return row
 
 
+def room(root):
+    """작업 표시줄과 제목 줄을 뺀, 창 안쪽이 쓸 수 있는 높이."""
+    r = w.RECT()
+    if not U.SystemParametersInfoW(48, 0, ctypes.byref(r), 0):
+        return root.winfo_screenheight() - 100
+    return r.bottom - r.top - U.GetSystemMetrics(4) - 2 * (U.GetSystemMetrics(33) + U.GetSystemMetrics(92))
+
+
 def middle(root):
     root.update_idletasks()
-    x, y = (root.winfo_screenwidth() - root.winfo_reqwidth()) // 2, (root.winfo_screenheight() - root.winfo_reqheight()) // 3
-    root.geometry("+%d+%d" % (x, y))
+    x, y = (root.winfo_screenwidth() - root.winfo_reqwidth()) // 2, (room(root) - root.winfo_reqheight()) // 3
+    root.geometry("+%d+%d" % (x, max(y, 0)))
 
 
 def clear(body):
@@ -582,7 +619,7 @@ def launch(*args):
 # ------------------------------------------------------------ 설치 창
 class Setup:
     def __init__(self):
-        self.root, self.body = window(core.NAME + " 설치", 500)
+        self.root, self.body = window(core.NAME + " 설치", 680)
         self.stop, self.busy = False, False
         self.root.protocol("WM_DELETE_WINDOW", self.close)
         self.card, self.why = core.gpu()
@@ -595,24 +632,52 @@ class Setup:
         self.root.mainloop()
 
     def first(self, wrong=""):
+        self.draw(wrong)
+        for _ in range(4):                              # 낮은 화면에서 [설치]가 가려지지 않게, 들어갈 때까지 글자를 줄인다
+            self.root.update_idletasks()
+            need, have = self.root.winfo_reqheight(), room(self.root)
+            if need <= have:
+                return
+            self.root.tk.call("tk", "scaling", float(self.root.tk.call("tk", "scaling")) * max(0.98 * have / need, 0.6))
+            clear(self.body)
+            self.root.update_idletasks()
+            ttk.Style(self.root).configure(".", font=(FONT, -round(10 * float(self.root.tk.call("tk", "scaling")))))
+            self.draw(wrong)
+
+    def draw(self, wrong):
         clear(self.body)
         items = core.missing(bool(self.card))
-        text(self.body, "이 PC가 TV 영상의 한국어 자막을 만들어 줍니다", 13, bold=True, pad=(0, 10))
+        def part(name, *lines):
+            text(self.body, name, bold=True, pad=(8, 1), wide=670)
+            for words, color in lines:
+                text(self.body, words, 9, color, pad=(0, 1), wide=670)
+
+        text(self.body, "실시간 자막 서버", 13, bold=True, pad=(0, 4), wide=670)
+        text(self.body, "한국어 음성이 나오는 영화나 드라마를 편하게 볼 수 있도록 한국어 자막을 만드는 프로그램입니다.", pad=(0, 2), wide=670)
+        part("어떻게 동작하나",
+             ("1.  PlexKM이 설치된 안드로이드 기기에서 실시간 자막을 켜면, 이 PC가 영상의 음성을 읽습니다", INK),
+             ("2.  이 PC에 설치된 음성 인식 모델(Whisper large-v3-turbo)이 음성을 글로 바꿉니다", INK),
+             ("3.  만든 자막을 PlexKM이 설치된 안드로이드 기기로 보냅니다", INK),
+             ("음성 인식은 이 PC 안에서만 동작하고, 음성을 외부 인터넷으로 보내지 않습니다.", SOFT))
+        part("알아 두세요",
+             ("완벽하지 않습니다. 말이 겹치거나 배경 음악, 소음이 깔리면 오역이 생깁니다. 자막이 없어 아쉬울 때만 쓰시기 바랍니다.", POINT))
         if self.card:
-            text(self.body, "그래픽카드 %s로 만듭니다. 자막이 몇 초 만에 나옵니다." % self.card["name"])
+            part("필요 사양", ("현재 사용하시는 그래픽카드 %s의 자원을 사용합니다. 자막을 미리 만들어 두므로 잠시 뒤부터 나옵니다." % self.card["name"], INK))
         else:
-            text(self.body, "이 PC는 CPU로 만듭니다. 첫 자막까지 조금 걸릴 수 있습니다." + ("\n" + self.why if self.why else ""))
-        if items:
-            text(self.body, "받을 것 %.1fGB  ·  필요한 공간 %.1fGB  ·  처음 한 번만 받습니다" % (sum(i["size"] for i in items) / 1e9, core.room(items) / 1e9), color=SOFT)
-        else:
-            text(self.body, "필요한 것은 이미 다 있습니다. 새 버전으로 바꾸기만 합니다.", color=SOFT)
+            part("필요 사양", (self.why or "NVIDIA 그래픽카드가 없어 CPU 자원을 사용합니다. 자막을 미리 만들어 두므로 잠시 뒤부터 나오고, 조금 더 오래 걸립니다.", INK))
+        part("설치되는 곳",
+             (core.HOME, INK),
+             ("파이썬, 라이브러리, 음성 인식 모델, 만든 자막이 모두 이 폴더에 들어갑니다. Windows 설정 › 앱에서 모두 지울 수 있습니다.", SOFT),
+             ("그 밖에는 시작 메뉴와 자동 시작 바로 가기, 방화벽 허용만 더합니다.", SOFT),
+             ("받을 것 %.1fGB  ·  필요한 공간 %.1fGB  ·  처음 한 번만 받습니다" % (sum(i["size"] for i in items) / 1e9, core.room(items) / 1e9) if items
+              else "필요한 것은 이미 다 있습니다. 새 버전으로 바꾸기만 합니다.", INK))
         if core.app_control():
             text(self.body, "이 PC에는 '스마트 앱 컨트롤'이 켜져 있어 설치한 뒤 실행이 막힐 수 있습니다.", color=POINT)
-        text(self.body, "TV에서 넣을 비밀번호", pad=(12, 2), bold=True)
+        text(self.body, "PlexKM에서 넣을 비밀번호", pad=(8, 0), bold=True)
         self.e_word = password_box(self.body, self.word)
-        text(self.body, "여기서 새로 정하는 것입니다. 바꾸려면 영어나 숫자로 4자 이상 적으세요.", 9, SOFT)
-        text(self.body, wrong or ("" if core.firewall_ok() else "설치를 누르면 Windows가 허용할지 한 번 묻습니다.\n[예]를 눌러야 TV가 이 PC를 찾습니다. 같은 공유기 안의 기기만 연결됩니다."),
-             9, POINT if wrong else SOFT, pad=(8, 0))
+        text(self.body, "여기서 새로 정하는 것입니다. 바꾸려면 영어나 숫자로 4자 이상 적으세요.", 9, SOFT, pad=(0, 1))
+        text(self.body, wrong or ("" if core.firewall_ok() else "설치를 누르면 Windows가 허용할지 묻습니다. [예]를 눌러야 PlexKM이 이 PC를 찾습니다. 같은 공유기 안에서만 연결됩니다."),
+             9, POINT if wrong else SOFT, pad=(2, 0), wide=670)
         row = buttons(self.body)
         ttk.Button(row, text="닫기", command=self.close).pack(side="right")
         ttk.Button(row, text="설치" if items else "업데이트", command=self.start).pack(side="right", padx=8)     # 다른 데서 치던 글자가 눌러 버리지 않게 포커스를 두지 않는다
@@ -677,13 +742,14 @@ class Setup:
     def last(self):
         clear(self.body)
         text(self.body, "설치했습니다", 13, bold=True, pad=(0, 10))
-        text(self.body, GUIDE % socket.gethostname(), pad=(0, 8))
+        text(self.body, NEXT % socket.gethostname(), pad=(0, 8))
         grid = tk.Frame(self.body, bg="white")
         grid.pack(fill="x", pady=(4, 12))
         tk.Label(grid, text="비밀번호", bg="white", fg=SOFT, width=8, anchor="w").grid(row=0, column=0)
         tk.Label(grid, text=self.word, bg="white", fg=INK, font=("Consolas", 20, "bold")).grid(row=0, column=1, sticky="w")
         if not self.allowed:
-            text(self.body, "아직 TV가 이 PC에 연결할 수 없습니다. 알림 영역의 아이콘을 눌러 [TV 연결 허용]을 눌러 주세요.", color=POINT)
+            text(self.body, "아직 PlexKM이 이 PC에 연결할 수 없습니다. 알림 영역의 아이콘을 연 뒤 [PlexKM 연결 허용]을 눌러 주세요.", color=POINT, wide=670)
+        text(self.body, "그 화면을 닫았으면 PlexKM설정 › 실시간 자막 › 자막 서버를 누르세요.", 9, SOFT, wide=670)
         text(self.body, "PC를 켜고 로그인하면 저절로 켜집니다. PC가 잠들면 자막을 만들 수 없습니다.\n화면 오른쪽 아래의 주황 아이콘에서 언제든 다시 볼 수 있습니다.", 9, SOFT)
         ttk.Button(buttons(self.body), text="닫기", command=self.root.destroy).pack(side="right")
 
@@ -871,11 +937,11 @@ class Main:
         self.line = text(self.body, " ", 13, bold=True, pad=(0, 4))
         self.sub = text(self.body, " ", 9, SOFT, pad=(0, 10))
         if not self.allowed:
-            text(self.body, "아직 TV가 이 PC에 연결할 수 없습니다.", color=POINT, pad=(0, 2))
-            ttk.Button(self.body, text="TV 연결 허용", command=self.allow).pack(anchor="w", pady=(0, 10))
+            text(self.body, "아직 PlexKM이 이 PC에 연결할 수 없습니다.", color=POINT, pad=(0, 2))
+            ttk.Button(self.body, text="PlexKM 연결 허용", command=self.allow).pack(anchor="w", pady=(0, 10))
         text(self.body, GUIDE % socket.gethostname(), pad=(0, 8))
         self.e_word = password_box(self.body, core.password())
-        self.note = text(self.body, "바꾸면 연결해 둔 TV가 모두 끊깁니다. TV마다 새 비밀번호를 넣어 주세요.", 9, SOFT)
+        self.note = text(self.body, "바꾸면 연결해 둔 기기가 모두 끊깁니다. 기기마다 새 비밀번호를 넣어 주세요.", 9, SOFT)
         row = buttons(self.body)
         ttk.Button(row, text="닫기", command=self.root.withdraw).pack(side="right")
         ttk.Button(row, text="비밀번호 저장", command=self.save).pack(side="right", padx=8)
@@ -886,7 +952,7 @@ class Main:
         bad = core.bad_password(word)
         if not bad:
             core.put_password(word)
-        self.note.configure(text=bad or "저장했습니다. TV에서 새 비밀번호를 넣어 주세요.", fg=POINT)
+        self.note.configure(text=bad or "저장했습니다. PlexKM에서 새 비밀번호를 넣어 주세요.", fg=POINT)
 
     def allow(self):
         self.allowed = core.firewall_allow(self.root.winfo_id())
