@@ -5,7 +5,7 @@ title PlexKM Subtitle
 set "ROOT=%LOCALAPPDATA%\PlexKM\Subtitle"
 if defined PKM_SUB_HOME set "ROOT=%PKM_SUB_HOME%"
 echo.
-echo   PlexKM 자막 도우미를 준비합니다. 잠시 뒤 설치 창이 열립니다.
+echo   PlexKM 실시간 자막 서버를 준비합니다. 잠시 뒤 설치 창이 열립니다.
 echo.
 if not exist "%SystemRoot%\System32\curl.exe" (
   echo   Windows 10 1803 이상이 필요합니다.
@@ -68,9 +68,9 @@ for part in s.split("\n#" + "=FILE= ")[1:]:
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(body)
 #=END=
-#=FILE= core.py 6837e7cf02e5b5797006fc5b6a7e49ef958f6b140728b0c561e508ac22bbc8c3
+#=FILE= core.py 7f7a0b38fe7318ee3e880e5f84a4d2d6e9dc026afb13de5edb5a51147df3673d
 # -*- coding: utf-8 -*-
-"""PlexKM 자막 도우미 (Windows): 사양 확인, 받기, 설치, 방화벽, 자동 시작, 제거. 화면은 ui.py.
+"""PlexKM 실시간 자막 서버 (Windows): 사양 확인, 받기, 설치, 방화벽, 자동 시작, 제거. 화면은 ui.py.
 
 설치 폴더(%LOCALAPPDATA%\\PlexKM\\Subtitle)
   python\\   python.org 의 파이썬과 라이브러리   app\\  이 프로그램과 엔진   model\\  인식 모델
@@ -91,7 +91,7 @@ LOG = os.path.join(HOME, "log.txt")
 PORT = int(os.environ.get("PKM_SUB_PORT") or 8951)
 FIND = int(os.environ.get("PKM_SUB_FIND") or 8952)
 TEST = "" if PORT == 8951 else " %d" % PORT             # 시험할 때 진짜 설치와 섞이지 않게
-NAME = "PlexKM 자막 도우미" + TEST
+NAME = "PlexKM 실시간 자막 서버" + TEST
 RULE = "PlexKM Subtitle" + TEST
 REG = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\PlexKM Subtitle" + TEST
 SYS = os.path.join(os.environ["SystemRoot"], "System32")
@@ -99,6 +99,8 @@ SAME = 4                                                # 함께 받는 파일 �
 QUIET = 0x08000000                                      # 검은 창을 띄우지 않는다
 MENU = os.path.join(os.environ["APPDATA"], r"Microsoft\Windows\Start Menu\Programs")
 LINK_MENU, LINK_START = os.path.join(MENU, NAME + ".lnk"), os.path.join(MENU, "Startup", NAME + ".lnk")
+WAS = "PlexKM 자막 " + "도우미" + TEST                       # 1.0.2 까지의 이름. 그때 만든 바로 가기가 남아 있으면 지운다
+OLD_LINKS = (os.path.join(MENU, WAS + ".lnk"), os.path.join(MENU, "Startup", WAS + ".lnk"))
 
 
 class Stop(Exception):
@@ -422,7 +424,16 @@ def set_autostart(on):
     return True
 
 
+def drop(paths):
+    for path in paths:
+        try:
+            os.remove(path)
+        except OSError:                                 # 없거나 잠겨 있다. 바로 가기 하나 때문에 설치를 멈추지 않는다
+            pass
+
+
 def register(version):
+    drop(OLD_LINKS)
     icon(os.path.join(APP, "icon.ico"))
     _link(LINK_MENU, '"%s"' % os.path.join(APP, "ui.py"))
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, REG) as k:
@@ -435,9 +446,7 @@ def register(version):
 
 def uninstall(hwnd=None):
     """우리가 만든 것만 지운다. 이 프로그램이 끝난 뒤 폴더가 지워진다. 방화벽 규칙이 남았으면 False."""
-    for path in (LINK_START, LINK_MENU):
-        if os.path.exists(path):
-            os.remove(path)
+    drop((LINK_START, LINK_MENU) + OLD_LINKS)
     clean = firewall_remove(hwnd)
     try:
         winreg.DeleteKey(winreg.HKEY_CURRENT_USER, REG)
@@ -493,9 +502,9 @@ def icon(path):
     with open(path, "wb") as fh:
         fh.write(head + b"".join(d for _n, d in shots))
 #=EOF=
-#=FILE= ui.py 490e78c5f28fcaa61f53d40be99d23e4a8fd5ac3c77742eaf64cea8e825ff816
+#=FILE= ui.py d494899dce17c9ea9a17b872705e654ffa68957f3eeb85b21bbccf6bcbfa03c4
 # -*- coding: utf-8 -*-
-"""PlexKM 자막 도우미 (Windows) 화면: 설치 창, 알림 영역 아이콘, 상태 창, 제거.
+"""PlexKM 실시간 자막 서버 (Windows) 화면: 설치 창, 알림 영역 아이콘, 상태 창, 제거.
   pythonw ui.py            상태 창을 연다 (켜져 있지 않으면 켠다)      --quiet  알림 영역에만
   pythonw ui.py --setup    설치·업데이트                              --uninstall  제거
 엔진(plexkm_subtitle.py)은 따로 돌리고 이 프로그램이 지켜본다. 이 프로그램이 끝나면 엔진도 같이 끝난다.
@@ -507,12 +516,12 @@ from tkinter import messagebox, ttk
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import core
 
-VERSION = "1.0.2"
+VERSION = "1.0.3"
 U, K, S = ctypes.WinDLL("user32", use_last_error=True), ctypes.WinDLL("kernel32", use_last_error=True), ctypes.WinDLL("shell32")
 ENGINE = os.path.join(core.APP, "plexkm_subtitle.py")
 FONT, INK, SOFT, POINT = "Malgun Gothic", "#1f1f1f", "#6b6b6b", "#c96a00"
-GUIDE = "PlexKM이 설치된 안드로이드 기기에서 이렇게 하세요\n\n1.  PlexKM설정 › 실시간 자막 › 자막 서버를 누릅니다\n2.  목록에서 이 PC(%s)를 고릅니다\n3.  아래 비밀번호를 넣습니다"
-NEXT = "PlexKM 화면에서 이어서 하세요\n\n1.  화면에 떠 있는 [자막 서버 찾기]를 누릅니다\n2.  목록에서 이 PC(%s)를 고릅니다\n3.  아래 비밀번호를 넣습니다"
+GUIDE = "PlexKM이 설치된 안드로이드 기기에서 이렇게 하세요\n\n1.  PlexKM설정 › 실시간 자막 › 실시간 자막 서버를 누릅니다\n2.  목록에서 이 PC(%s)를 고릅니다\n3.  아래 비밀번호를 넣습니다"
+NEXT = "PlexKM 화면에서 이어서 하세요\n\n1.  화면에 떠 있는 [실시간 자막 서버 찾기]를 누릅니다\n2.  목록에서 이 PC(%s)를 고릅니다\n3.  아래 비밀번호를 넣습니다"
 
 
 # ------------------------------------------------------------ 창 만들기 도움
@@ -705,7 +714,7 @@ class Setup:
     def work(self):
         try:
             if core.PORT and not quit_running():
-                raise core.Trouble("켜져 있는 자막 도우미를 끄지 못했습니다. 알림 영역의 아이콘에서 끝낸 뒤 다시 눌러 주세요.")
+                raise core.Trouble("켜져 있는 실시간 자막 서버를 끄지 못했습니다. 알림 영역의 아이콘에서 끝낸 뒤 다시 눌러 주세요.")
             core.install(bool(self.card), lambda *n: setattr(self, "news", n), lambda: self.stop)
             core.put_password(self.word)
             core.register(VERSION)
@@ -749,7 +758,7 @@ class Setup:
         tk.Label(grid, text=self.word, bg="white", fg=INK, font=("Consolas", 20, "bold")).grid(row=0, column=1, sticky="w")
         if not self.allowed:
             text(self.body, "아직 PlexKM이 이 PC에 연결할 수 없습니다. 알림 영역의 아이콘을 연 뒤 [PlexKM 연결 허용]을 눌러 주세요.", color=POINT, wide=670)
-        text(self.body, "그 화면을 닫았으면 PlexKM설정 › 실시간 자막 › 자막 서버를 누르세요.", 9, SOFT, wide=670)
+        text(self.body, "그 화면을 닫았으면 PlexKM설정 › 실시간 자막 › 실시간 자막 서버를 누르세요.", 9, SOFT, wide=670)
         text(self.body, "PC를 켜고 로그인하면 저절로 켜집니다. PC가 잠들면 자막을 만들 수 없습니다.\n화면 오른쪽 아래의 주황 아이콘에서 언제든 다시 볼 수 있습니다.", 9, SOFT)
         ttk.Button(buttons(self.body), text="닫기", command=self.root.destroy).pack(side="right")
 
@@ -806,7 +815,7 @@ class Engine:
                 time.sleep(0.3)
                 continue
             if not self._free():
-                self.state = "다른 자막 도우미가 이미 켜져 있습니다"
+                self.state = "다른 실시간 자막 서버가 이미 켜져 있습니다"
                 time.sleep(5)
                 continue
             t0, self.state = time.time(), "준비 중"
@@ -1009,7 +1018,7 @@ def remove():
     root = tk.Tk()
     root.withdraw()
     root.attributes("-topmost", True)          # 묻는 창이 다른 창 뒤에 가려지지 않게
-    if not messagebox.askyesno(core.NAME, "자막 도우미를 제거할까요?\n\n받은 파일, 만든 자막, 비밀번호를 모두 지웁니다.\n방화벽 허용을 되돌리려고 Windows가 한 번 묻습니다.", parent=root):
+    if not messagebox.askyesno(core.NAME, "실시간 자막 서버를 제거할까요?\n\n받은 파일, 만든 자막, 비밀번호를 모두 지웁니다.\n방화벽 허용을 되돌리려고 Windows가 한 번 묻습니다.", parent=root):
         return
     quit_running()
     clean = core.uninstall(root.winfo_id())

@@ -1,8 +1,8 @@
-﻿PlexKM 자막 도우미
+﻿PlexKM 실시간 자막 서버
 ==================
 
 집의 NAS나 PC에서 돌면서, TV의 PlexKM이 보고 있는 한국 영상의 자막을 만들어 보내 줍니다.
-무료이고 가입이 없습니다. 영상의 소리는 이 도우미 안에서만 다루고 밖으로 보내지 않습니다.
+무료이고 가입이 없습니다. 영상의 소리는 이 서버 안에서만 다루고 밖으로 보내지 않습니다.
 설치하는 방법: https://kmfly.github.io/subtitle/
 
 NAS는 인텔·AMD 64비트 CPU에 비어 있는 메모리가 2GB 이상이면 됩니다.
@@ -49,7 +49,7 @@ huggingface.co)에서 받고, 라이선스 글도 받은 폴더 안에 그대로
 소리를 읽는 것
   PyAV                                     BSD-3-Clause   https://github.com/PyAV-Org/PyAV
   FFmpeg                                   LGPL-3.0       https://ffmpeg.org
-    PyAV 안에 들어 있습니다. 같이 들어 있는 x264, x265 는 GPL-2.0 이고 이 도우미는 쓰지 않습니다.
+    PyAV 안에 들어 있습니다. 같이 들어 있는 x264, x265 는 GPL-2.0 이고 이 서버는 쓰지 않습니다.
 
 그 밖에
   Python                                   PSF-2.0
