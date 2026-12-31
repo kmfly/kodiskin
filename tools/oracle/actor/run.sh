@@ -20,7 +20,12 @@ export DATA_DIR=$BASE/data OLLAMA_URL=http://127.0.0.1:11434
 
 $PY collect || { say "수집 실패"; exit 1; }
 
-if $PY need-translate; then
+if ! $PY need-translate; then
+    say "번역할 것 없음"
+elif [ "${TRANSLATOR:-local}" = gemini ]; then
+    # Gemini 무료 (KM 2026-12-31): 글만 주고받아 Plex 를 멈추지 않는다. 못 한 것은 다음 날. 되돌리기: .env 의 TRANSLATOR=local
+    timeout 60m $PY translate-gemini || say "Gemini 번역을 못 함 — 남은 건 다음 날"
+else
     restore() {
         docker rm -f pkm-translator >/dev/null 2>&1
         if $MEDIA start; then say "Plex 다시 켬"; else say "Plex 다시 켜기 실패 — media_ctl.sh status 확인"; fi
@@ -36,8 +41,6 @@ if $PY need-translate; then
     timeout ${TRANSLATE_HOURS:-2}h $PY translate || say "번역 중단 (시간 초과나 오류) — 남은 건 다음 날"
     restore
     trap - EXIT
-else
-    say "번역할 것 없음 (Plex 그대로)"
 fi
 
 $PY merge

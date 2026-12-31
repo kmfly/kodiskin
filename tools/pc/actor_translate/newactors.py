@@ -229,7 +229,8 @@ def good(x):
     return bool(x) and bool(re.search("[가-힣]", x)) and not re.search(r"[A-Za-z]|,", x)
 
 
-def step_names(d):
+def names_by_evidence(d):
+    """위키백과·위키데이터·TMDB 의 한글 이름이 있으면 그것으로 정한다. 근거가 없는 사람을 돌려준다."""
     wiki = {p: (l, w) for p, l, w in d.execute("SELECT tmdb_id, label, kowiki FROM wiki")}
     done = {r[0] for r in d.execute("SELECT tmdb_id FROM names")}
     left = []
@@ -245,6 +246,11 @@ def step_names(d):
         else:
             left.append((pid, p))
     d.commit()
+    return left
+
+
+def step_names(d):
+    left = names_by_evidence(d)
     log("4. 이름: 근거로 정함 %d, 모델로 표기 %d" % (
         d.execute("SELECT COUNT(*) FROM names WHERE how='evidence'").fetchone()[0], len(left)))
     lim = int(os.environ.get("NAME_LIMIT", "0") or 0)    # R812: 오라클은 한 번에 몇 명만

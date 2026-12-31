@@ -8,11 +8,13 @@
     python3 pkm_actor.py collect          Plex 에서 DB 에 없는 배우 → TMDB 찾기·정보·위키데이터 (Plex 켜진 상태)
     python3 pkm_actor.py need-translate   번역할 이름·소개가 있으면 0, 없으면 1 (run.sh 가 씀)
     python3 pkm_actor.py translate        이름(gemma3:12b + translategemma 두 번째 의견) · 소개(translategemma:12b)
+    python3 pkm_actor.py translate-gemini 위 번역을 Gemini 무료 모델로 (Plex 를 멈추지 않음). 못 한 것은 다음 날
     python3 pkm_actor.py merge            끝난 배우를 마스터 DB 에 넣음
     python3 pkm_actor.py publish-if-due   바뀐 게 있고 PUBLISH_DAYS 가 지났으면 게시 (PUBLISH=1 일 때만)
     python3 pkm_actor.py status
 
-값은 .env (run.sh 가 읽음): TMDB_API_KEY, GITHUB_TOKEN, PUBLISH, PUBLISH_DAYS, NAME_LIMIT, BIO_LIMIT.
+값은 .env (run.sh 가 읽음): TMDB_API_KEY, GITHUB_TOKEN, PUBLISH, PUBLISH_DAYS, NAME_LIMIT, BIO_LIMIT,
+TRANSLATOR(gemini 또는 local), GEMINI_API_KEY.
 Plex 토큰은 같은 서버의 Plex 설정 파일(Preferences.xml)에서 읽는다 (PLEX_TOKEN 이 있으면 그것을 씀).
 """
 import base64, datetime, glob, hashlib, json, os, re, shutil, sqlite3, subprocess, sys, time
@@ -289,6 +291,76 @@ def cmd_translate():
     second_judge(d)          # gemma3:12b
 
 
+def bio_by(d):
+    """bio 표에 누가 번역했는지 칸을 더한다 (게시본의 biography_source 에 적는다)."""
+    if "by" not in {r[1] for r in d.execute("PRAGMA table_info(bio)")}:
+        d.execute('ALTER TABLE bio ADD COLUMN "by" TEXT')
+        d.commit()
+
+
+def cmd_translate_gemini():
+    """이름(근거 -> Gemini 세 번 물어 두 번 이상 같은 답) · 갈린 이름 고르기 · 소개."""
+    import gemini as G
+    d = work()
+    bio_by(d)
+    try:
+        g = G.Gemini(log, int(os.environ.get("GEMINI_LIMIT") or 150), float(os.environ.get("GEMINI_MINUTES") or 40))
+    except G.Stop as e:
+        log("Gemini 를 쓸 수 없음:", e)
+        return 1
+    # 이름: 근거가 있으면 그것
+    left = N.names_by_evidence(d)
+    left += [(pid, json.loads(data)) for pid, data in d.execute(      # 전에 한글 이름을 얻지 못한 사람
+        "SELECT n.tmdb_id, p.data FROM names n JOIN person p ON p.tmdb_id=n.tmdb_id WHERE n.ko=''")]
+    judge = d.execute("SELECT x.tmdb_id, x.first, x.tg, p.data FROM names2 x JOIN person p ON p.tmdb_id=x.tmdb_id "
+                      "WHERE x.how='judge'").fetchall()
+
+    def who(pid, p, *cands):
+        other = [a for a in (p.get("also_known_as") or []) if not re.search("[가-힣]", a)]
+        c = sorted({G.tidy(x) for x in cands if G.good_name(G.tidy(x))})
+        return dict({"id": pid, "name": p.get("name") or "", "birthplace": p.get("place_of_birth") or "", "other": other[:4]},
+                    **({"candidates": c} if c else {}))
+    people = [who(pid, p) for pid, p in left] + [who(pid, json.loads(data), a, b) for pid, a, b, data in judge]
+    if people:
+        log("4. 이름: Gemini 에게 새 이름 %d, 갈린 이름 %d" % (len(left), len(judge)))
+        got = G.names(g, people)
+        for pid, p in left:
+            if pid in got:
+                d.execute("INSERT OR REPLACE INTO names VALUES(?,?,?)", (pid, got[pid][0], "gemini%d" % got[pid][1]))
+                d.execute("UPDATE names2 SET pick=?, how='gemini' WHERE tmdb_id=?", (got[pid][0], pid))
+        for pid, first, tg, _data in judge:
+            if pid in got:
+                pick = got[pid][0]
+                how = "judge_first" if G.norm(pick) == G.norm(first) else "judge_tg" if G.norm(pick) == G.norm(tg) else "judge_new"
+                d.execute("UPDATE names2 SET pick=?, how=? WHERE tmdb_id=?", (first if how == "judge_first" else pick, how, pid))
+        d.commit()
+        log("  정해짐 %d, 답이 갈려 다음에 다시 %d" % (len(got), len(people) - len(got)))
+    # 소개: 처음인 사람 먼저, 전에 실패한 사람은 맨 뒤 (실패한 사람이 매일 앞을 막지 않게)
+    names = dict(d.execute("SELECT tmdb_id, ko FROM names"))
+    names.update(d.execute("SELECT tmdb_id, pick FROM names2 WHERE how IN ('judge_tg','judge_new')").fetchall())
+    rows = []
+    for pid, data, terms, at in d.execute("SELECT p.tmdb_id, p.data, p.terms, b.at FROM person p LEFT JOIN bio b ON b.tmdb_id=p.tmdb_id "
+                                          "WHERE b.tmdb_id IS NULL OR b.ok<>1 ORDER BY b.at IS NOT NULL, b.at, p.tmdb_id"):
+        p = json.loads(data)
+        if pid in names and T.clean(p.get("biography") or ""):
+            rows.append((pid, p, names[pid], json.loads(terms or "{}")))
+    rows = rows[:int(os.environ.get("GEMINI_BIOS") or 300)]
+    n = {0: 0, 1: 0}
+    if rows:
+        log("5. 소개: Gemini 에게 %d" % len(rows))
+        w = sqlite3.connect(N.OUT, timeout=60, check_same_thread=False)
+
+        def save(pid, ko, ok, sec):
+            n[ok] += 1
+            w.execute("INSERT OR REPLACE INTO bio(tmdb_id,ko,ok,sec,at,\"by\") VALUES(?,?,?,?,datetime('now'),'gemini')", (pid, ko, ok, sec))
+            w.commit()
+        G.bios(g, rows, save)
+        w.close()
+        log("  됨 %d, 못 씀 %d, 못 물음 %d" % (n[1], n[0], len(rows) - n[0] - n[1]))
+    log("Gemini %d번 씀%s" % (g.sent, ". 멈춘 까닭: " + g.why if g.why else ""))
+    return 0
+
+
 # ------------------------------------------------------------------ 3. 마스터에 넣기 (R811 규칙)
 FIX = {"Danny Bowien": "대니 보위엔", "ChoiIl-soon": "최일순", "David Ganly": "데이비드 갠리"}
 
@@ -303,7 +375,10 @@ def merge_into(m, d):
         p_ = re.sub(r"[\s.。,\"'“”‘’`]+$", "", re.sub(r"^[\s\"'“”‘’`]+", "", str(p_ or "")))
         if p_ and re.fullmatch(r"[가-힣]+(?: [가-힣]+)*", p_):   # 한글 이름만 (설명·영문 섞이면 버림)
             pick[tid_] = p_
-    bios = {r[0]: (r[1], r[2]) for r in d.execute("SELECT tmdb_id, ko, ok FROM bio")}
+    bio_by(d)
+    bios, by = {}, {}
+    for tid_, ko_, ok_, by_ in d.execute('SELECT tmdb_id, ko, ok, "by" FROM bio'):
+        bios[tid_], by[tid_] = (ko_, ok_), "tmdb_en_gemini" if by_ == "gemini" else "tmdb_en_translategemma12b"
     wiki = {r[0]: (r[1], r[2]) for r in d.execute("SELECT tmdb_id, label, kowiki FROM wiki")}
     stat = {"added": 0, "alias": 0, "bio_filled": 0}
     ts = now()
@@ -320,18 +395,25 @@ def merge_into(m, d):
             alias(tid, name, "plex_name_r811")
             if str(have[tid] or "").startswith("plex_"):
                 # 두 번째 의견으로 이름이 바뀌었으면 (모델 이름 그대로일 때만) 고친다
-                if (tid in pick and tid in names and name not in FIX
+                if (tid in pick and tid in names and pick[tid] != names[tid] and name not in FIX
                         and len(pick[tid].split()) >= len(str(names[tid] or "").split())):   # 이름 일부를 빼먹은 판정은 안 씀
                     n_ = m.execute("UPDATE actors SET korean_name=?, updated_at=? WHERE tmdb_id=? AND korean_name=?",
                                    (pick[tid], str(int(time.time())), tid, names[tid])).rowcount
                     if n_:
                         alias(tid, pick[tid], "korean_name_r812")
                         stat["name_fixed"] = stat.get("name_fixed", 0) + n_
+                ko = pick.get(tid) or names.get(tid) or ""
+                if re.search("[가-힣]", ko):           # 이름을 못 얻어 영어로 들어갔던 사람
+                    n_ = m.execute("UPDATE actors SET korean_name=?, updated_at=? WHERE tmdb_id=? AND korean_name NOT GLOB '*[가-힣]*'",
+                                   (ko, str(int(time.time())), tid)).rowcount
+                    if n_:
+                        alias(tid, ko, "korean_name_r812")
+                        stat["name_fixed"] = stat.get("name_fixed", 0) + n_
                 b, ok = bios.get(tid, (None, None))
                 if ok == 1 and b:
                     stat["bio_filled"] += m.execute(
-                        "UPDATE actors SET korean_biography=?, biography_source='tmdb_en_translategemma12b', updated_at=? "
-                        "WHERE tmdb_id=? AND biography_source='deferred'", (b, str(int(time.time())), tid)).rowcount
+                        "UPDATE actors SET korean_biography=?, biography_source=?, updated_at=? "
+                        "WHERE tmdb_id=? AND biography_source='deferred'", (b, by[tid], str(int(time.time())), tid)).rowcount
             stat["alias"] += 1
             continue
         if tid not in names:
@@ -344,7 +426,7 @@ def merge_into(m, d):
         ko = ko.strip() or (p.get("name") or name)
         b, ok = bios.get(tid, (None, None))
         if ok == 1 and b:
-            bio, bsrc = b, "tmdb_en_translategemma12b"
+            bio, bsrc = b, by[tid]
         elif T.clean(p.get("biography") or ""):
             bio, bsrc = None, "deferred"
         else:
@@ -502,6 +584,8 @@ def main():
         sys.exit(0 if any(pending(work())) else 1)
     elif a[0] == "translate":
         cmd_translate()
+    elif a[0] == "translate-gemini":
+        sys.exit(cmd_translate_gemini())
     elif a[0] == "merge":
         cmd_merge()
     elif a[0] == "publish-if-due":
