@@ -3,7 +3,8 @@
 set -u
 exec 9>/opt/pkm-ratings/cine21.lock
 flock -n 9 || { echo "$(date) 이미 도는 중"; exit 0; }
-cd /opt/pkm-actor/src && git pull -q || true
+bash /opt/pkm-actor/src/tools/oracle/pull_code.sh || true
+cd /opt/pkm-actor/src
 set -a
 [ -f /opt/pkm-actor/.env ] && . /opt/pkm-actor/.env
 [ -f /opt/pkm-ratings/.env ] && . /opt/pkm-ratings/.env

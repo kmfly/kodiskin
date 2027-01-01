@@ -14,7 +14,7 @@ say() { echo "$(date '+%m-%d %T') [run] $*"; }
 exec 9>"$BASE/run.lock"
 flock -n 9 || { say "이미 실행 중"; exit 0; }
 say "시작"
-git -C "$SRC" pull -q --ff-only || say "코드 받기 실패 (있는 코드로 계속)"
+bash "$SRC/tools/oracle/pull_code.sh" "$SRC" || say "코드 받기 실패 (있는 코드로 계속)"
 set -a; . "$BASE/.env"; set +a
 export DATA_DIR=$BASE/data OLLAMA_URL=http://127.0.0.1:11434
 

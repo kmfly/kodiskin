@@ -11,7 +11,7 @@ mkdir -p "$BASE/data"
 exec 9>"$BASE/watcha.lock"
 flock -n 9 || { echo "$(date) 이미 도는 중"; exit 0; }
 git config --global --get-all safe.directory | grep -qx /opt/pkm-actor/src || git config --global --add safe.directory /opt/pkm-actor/src
-git -C /opt/pkm-actor/src pull -q --ff-only || true
+bash /opt/pkm-actor/src/tools/oracle/pull_code.sh || true
 set -a
 [ -f /opt/pkm-actor/.env ] && . /opt/pkm-actor/.env
 [ -f "$BASE/.env" ] && . "$BASE/.env"
