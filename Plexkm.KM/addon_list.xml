@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <addons>
-<addon id="plugin.video.km" name="plugin.video.km" version="1.0.851" provider-name="plugin.video.km">
+<addon id="plugin.video.km" name="CineKM" version="1.0.852" provider-name="KM">
     <requires>
         <import addon="xbmc.python" version="3.0.0" />
         <import addon="script.module.pil" version="5.1.0" />
@@ -14,10 +14,10 @@
     </extension>
     <extension point="xbmc.service" library="service.py" start="startup" />
 <extension point="xbmc.addon.metadata">
-        <summary lang="en_GB">Plex library browser for KM skin</summary>
-        <summary lang="ko_KR">PlexKM에 사용되는 애드온입니다.</summary>
+        <summary lang="en_GB">Plex library browser for CineKM</summary>
+        <summary lang="ko_KR">CineKM에 사용되는 애드온입니다.</summary>
         <description lang="en_GB">Reads Plex libraries, caches metadata/artwork locally, and exposes fast plugin:// lists for Kodi skins.</description>
-        <description lang="ko_KR">PlexKM에 사용되는 애드온입니다.</description>
+        <description lang="ko_KR">CineKM에 사용되는 애드온입니다.</description>
         <platform>all</platform>
         <source>https://github.com/kmfly/Plexkm.KM</source>
         <assets>
@@ -26,7 +26,7 @@
         <license>MIT</license>
     </extension>
 </addon>
-<addon id="service.pkm.ratings" name="PKM Ratings Service" version="0.1.145" provider-name="PKM">
+<addon id="service.pkm.ratings" name="CineKM 평점 서비스" version="0.1.146" provider-name="KM">
     <requires>
         <import addon="xbmc.python" version="3.0.0" />
     </requires>
@@ -35,13 +35,13 @@
         <assets>
             <icon>icon.png</icon>
         </assets>
-        <summary lang="ko_KR">PlexKM Cine21 / Watcha Master DB 자동 동기화</summary>
-        <description lang="ko_KR">PlexKM-Ratings GitHub manifest를 확인해 평점 Master DB를 자동 다운로드하고 검증합니다.</description>
+        <summary lang="ko_KR">CineKM 평점 DB (씨네21 · 왓챠피디아) 자동 동기화</summary>
+        <description lang="ko_KR">CineKM 평점 DB를 자동으로 내려받아 최신 상태로 유지합니다.</description>
         <platform>all</platform>
         <license>MIT</license>
     </extension>
 </addon>
-<addon id="skin.plex.km" version="1.0.331" name="skin.plex.km" provider-name="KM">
+<addon id="skin.plex.km" version="1.0.332" name="CineKM 스킨" provider-name="KM">
     <requires>
         <import addon="xbmc.gui" version="5.17.0" />
         <import addon="plugin.video.km" version="1.0.226" />
@@ -82,9 +82,9 @@
         <summary lang="da_DK">Estuary skin af phil65 (Kodis standard brugerflade)</summary>
         <summary lang="de_DE">Estuary Skin von phil65. (Kodi-Standardskin)</summary>
         <summary lang="el_GR">Το κέλυφος Estuary από τον phil65 και τον Pier. (προεπιλεγμένο κέλυφος του Kodi)</summary>
-        <summary lang="en_GB">This is the skin used by PlexKM.</summary>
+        <summary lang="en_GB">This is the skin used by CineKM.</summary>
         <summary lang="en_NZ">Estuary skin by phil65 and Piers. (Kodi's default skin)</summary>
-        <summary lang="en_US">This is the skin used by PlexKM.</summary>
+        <summary lang="en_US">This is the skin used by CineKM.</summary>
         <summary lang="es_AR">Skin Estuary por phil65 (skin por defecto de Kodi)</summary>
         <summary lang="es_ES">Skin Estuary por phil65. (skin por defecto de Kodi)</summary>
         <summary lang="es_MX">Máscara Estuary por phil65 y Piers. (La máscara predeterminada de Kodi)</summary>
@@ -102,7 +102,7 @@
         <summary lang="is_IS">Estuary-skinnið eftir phil65. (sjálfgefið útlit Kodi)</summary>
         <summary lang="it_IT">Skin Estuary di phil65. (Skin predefinita di Kodi)</summary>
         <summary lang="ja_JP">Estuaryスキン by phil65 and Piers (Kodi デフォルトスキン)</summary>
-        <summary lang="ko_KR">PlexKM에 사용되는 스킨입니다.</summary>
+        <summary lang="ko_KR">CineKM에 사용되는 스킨입니다.</summary>
         <summary lang="lt_LT">Estuary teminė išvaizda, kurią sukūrė phil65 ir Piers. (Numatytoji Kodi teminė išvaizda)</summary>
         <summary lang="lv_LV">Estuary apvalks no phil65. (Kodi noklusējuma apvalks)</summary>
         <summary lang="mk_MK">Estuary skin by phil65. (Kodi's default skin)</summary>
@@ -134,9 +134,9 @@
         <description lang="da_DK">Estuary er standardbrugerfladen for Kodi 17.0 og højere. Det forenkler førstegangsbrugen af Kodi ved at gøre det nemmere at forstå og bruge.</description>
         <description lang="de_DE">Estuary ist der Standardskin für Kodi 17.0 und höher. Ziel war es, einen einfach zu bedienenden Skin für neue Kodi-Benutzer zu entwickeln.</description>
         <description lang="el_GR">Το Estuary είναι η προεπιλεγμένη αμφίεση για τις εκδόσεις Kodi 17.0 και άνω. Επιχειρεί να είναι προσιτό στους αρχάριους χρήστες του Kodi για να το κατανοήσουν και να το χρησιμοποιήσουν.</description>
-        <description lang="en_GB">This is the skin used by PlexKM.</description>
+        <description lang="en_GB">This is the skin used by CineKM.</description>
         <description lang="en_NZ">Estuary is the default skin for Kodi 17.0 and above. It attempts to be easy for first time Kodi users to understand and use.</description>
-        <description lang="en_US">This is the skin used by PlexKM.</description>
+        <description lang="en_US">This is the skin used by CineKM.</description>
         <description lang="es_AR">Estuary es el skin por defecto para Kodi 17.0 y posteriores. Intenta ser fácil de entender y utilizar para los usuarios Kodi primerizos.</description>
         <description lang="es_ES">Estuary es el skin por defecto para Kodi 17.0 o superior. Su objetivo es la facilidad de comprensión y uso para usuarios primerizos de Kodi.</description>
         <description lang="es_MX">Estuary es la máscara por defecto para Kodi 17.0 y superior. Su objetivo es ser fácil de entender y usar para los usuarios nuevos a Kodi.</description>
@@ -154,7 +154,7 @@
         <description lang="is_IS">Estuary er sjálfgefið skinn fyrir Kodi 17.0 og nýrri. Með því á að vera auðvelt fyrir fyrsta-skiptis Kodi-notendur að skilja og nota viðmótið.</description>
         <description lang="it_IT">Estuary è la skin predefinita di Kodi 17.0 e successivi. Cerca di essere facile da capire e da usare per chi si avvicina per la prima volta a Kodi.</description>
         <description lang="ja_JP">EstuaryはKodi 17.0およびそれ以上のバージョンで標準のスキンです。ユーザーが初めてKodiに触れる際にわかりやすく使えるようにしてあります。</description>
-        <description lang="ko_KR">PlexKM에 사용되는 스킨입니다.</description>
+        <description lang="ko_KR">CineKM에 사용되는 스킨입니다.</description>
         <description lang="lt_LT">Estuary yra numatytoji Kodi 17.0 ir aukštesnių versijų teminė išvaizda. Jos tikslas yra būti lengvai perprantama naujiems Kodi vartotojams.</description>
         <description lang="ms_MY">Estuary ialah kulit lalai untuk Kodi 17.0 dan ke atas. Kulit yang mudah digunakan buat pengguna Kodi kali pertama untuk memahami dan menggunakannya.</description>
         <description lang="nb_NO">Estuary er forvalgt drakt til Kodi 17.0 og nyere. Det tar mål av seg å være en enkel drakt for førstegangsbrukere av Kodi, slik at det er til å forstå og kan brukes.</description>
@@ -177,7 +177,7 @@
         <description lang="zh_TW">Estuary是Kodi 17.0開始搭載的預設佈景主題。主要在讓第一次使用 Kodi 的使用者可以簡單地上手。</description>
     </extension>
 </addon>
-<addon id="service.pkm.actor" name="PKM Actor Service" version="0.1.143" provider-name="KM">
+<addon id="service.pkm.actor" name="CineKM 배우 서비스" version="0.1.144" provider-name="KM">
 
     <requires>
         <import addon="xbmc.python" version="3.0.0" />
@@ -190,14 +190,14 @@
             <icon>icon.png</icon>
         </assets>
 
-        <summary lang="ko_KR">PlexKM 배우 Master DB 자동 동기화</summary>
-        <description lang="ko_KR">PlexKM Actor Master DB를 자동 다운로드하고 검증하여 최신 상태로 유지합니다.</description>
+        <summary lang="ko_KR">CineKM 배우 DB 자동 동기화</summary>
+        <description lang="ko_KR">CineKM 배우 DB를 자동 다운로드하고 검증하여 최신 상태로 유지합니다.</description>
 
         <platform>all</platform>
         <license>MIT</license>
     </extension>
 </addon>
-<addon id="script.pkm.setup" name="PlexKM 설치 마법사" version="0.1.91" provider-name="KM">
+<addon id="script.pkm.setup" name="CineKM 설치 마법사" version="0.1.92" provider-name="KM">
     <requires>
         <import addon="xbmc.python" version="3.0.0" />
     </requires>
@@ -206,19 +206,16 @@
     </extension>
     <extension point="xbmc.service" library="service.py" start="startup" />
     <extension point="xbmc.addon.metadata">
-        <summary lang="ko_KR">PlexKM 설치 마법사</summary>
-        <description lang="ko_KR">PlexKM 플러그인과 스킨 설치, OTT 선택, 선택 키 입력, Plex 연결, 취향 선택, 스킨 전환까지 한 번에 안내합니다.</description>
+        <summary lang="ko_KR">CineKM 설치 마법사</summary>
+        <description lang="ko_KR">CineKM 플러그인과 스킨 설치, OTT 선택, 선택 키 입력, Plex 연결, 취향 선택, 스킨 전환까지 한 번에 안내합니다.</description>
         <platform>all</platform>
         <assets>
             <icon>resources/icon.png</icon>
             <fanart>resources/fanart.jpg</fanart>
-            <screenshot>resources/screenshot-01.jpg</screenshot>
-            <screenshot>resources/screenshot-02.jpg</screenshot>
-            <screenshot>resources/screenshot-03.jpg</screenshot>
         </assets>
     </extension>
 </addon>
-<addon id="repository.km" name="KM 저장소" version="1.0.6" provider-name="KM">
+<addon id="repository.km" name="KM 저장소" version="1.0.7" provider-name="KM">
 	<requires>
 		<import addon="xbmc.addon" version="12.0.0" />
 	</requires>
@@ -241,30 +238,30 @@
 	</extension>
 	<extension point="xbmc.addon.metadata">
 		<summary lang="ko_KR">KM 저장소</summary>
-		<description lang="ko_KR">Estuary.KM, Destiny.KM 스킨 제작자 KM의 저장소입니다. PlexKM은 프로그램 애드온의 PlexKM 설치 마법사로 설치하세요.</description>
+		<description lang="ko_KR">Estuary.KM, Destiny.KM 스킨 제작자 KM의 저장소입니다. CineKM은 프로그램 애드온의 CineKM 설치 마법사로 설치하세요.</description>
 		<platform>all</platform>
 		<assets>
 			<icon>icon.png</icon>
 		</assets>
 	</extension>
 </addon>
-<addon id="script.module.pkm.musicagent" name="PlexKM 뮤직 에이전트" version="0.6.2" provider-name="KM">
+<addon id="script.module.pkm.musicagent" name="CineKM 뮤직 에이전트" version="0.6.3" provider-name="KM">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
   </requires>
   <extension point="xbmc.python.module" library="lib"/>
   <extension point="xbmc.addon.metadata">
-    <summary lang="ko_KR">PlexKM 뮤직비디오, 음악방송, 콘서트, 음악 파일 정보 에이전트</summary>
-    <description lang="ko_KR">PlexKM을 설치하면 함께 설치되는 구성 요소입니다. 영상·음악 폴더와 파일 이름, 태그에서 아티스트, 제목, 방송일을 읽고 포스터와 정보를 영화처럼 보여주기 위한 색인을 만듭니다.</description>
+    <summary lang="ko_KR">CineKM 뮤직비디오, 음악방송, 콘서트, 음악 파일 정보 에이전트</summary>
+    <description lang="ko_KR">CineKM을 설치하면 함께 설치되는 구성 요소입니다. 영상·음악 폴더와 파일 이름, 태그에서 아티스트, 제목, 방송일을 읽고 포스터와 정보를 영화처럼 보여주기 위한 색인을 만듭니다.</description>
     <platform>all</platform>
     <license>GPL-2.0-or-later</license>
   </extension>
 </addon>
-<addon id="repository.km.pkm" name="PlexKM 구성 저장소" version="1.0.1" provider-name="KM">
+<addon id="repository.km.pkm" name="CineKM 구성 저장소" version="1.0.2" provider-name="KM">
 	<requires>
 		<import addon="xbmc.addon" version="12.0.0" />
 	</requires>
-	<extension name="PlexKM 구성 저장소" point="xbmc.addon.repository">
+	<extension name="CineKM 구성 저장소" point="xbmc.addon.repository">
 		<dir>
 			<info compressed="false">https://github.com/kmfly/kodiskin/raw/master/Plexkm.KM/addon_list.xml</info>
 			<checksum>https://github.com/kmfly/kodiskin/raw/master/Plexkm.KM/addon_list.xml.md5</checksum>
@@ -272,8 +269,8 @@
 		</dir>
 	</extension>
 	<extension point="xbmc.addon.metadata">
-		<summary lang="ko_KR">PlexKM 구성 저장소</summary>
-		<description lang="ko_KR">PlexKM 스킨·플러그인·서비스를 받는 저장소입니다. PlexKM 설치 마법사가 설치하며, 직접 설치할 필요는 없습니다.</description>
+		<summary lang="ko_KR">CineKM 구성 저장소</summary>
+		<description lang="ko_KR">CineKM 스킨·플러그인·서비스를 받는 저장소입니다. CineKM 설치 마법사가 설치하며, 직접 설치할 필요는 없습니다.</description>
 		<platform>all</platform>
 		<assets>
 			<icon>icon.png</icon>
