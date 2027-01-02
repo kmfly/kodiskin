@@ -55,7 +55,7 @@ def db():
 
 
 # missing_actors.json (2.5MB) 은 저장소에서 뺐다. 없으면 올렸던 커밋에서 한 번 받는다.
-INPUT_URL = ("https://raw.githubusercontent.com/kmfly/kodiskin/f09626d/"
+INPUT_URL = ("https://raw.githubusercontent.com/kmfly/kodiskin/157780ae9bcc/"
              "tools/pc/actor_translate/missing_actors.json")
 
 
