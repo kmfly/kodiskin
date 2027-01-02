@@ -18,7 +18,7 @@ jobs:
         working-directory: ytkeygen
         run: |
           python -m pip install -r requirements.txt
-          python -m PyInstaller --noconfirm --onefile --windowed --name PlexKM_YouTube_Key_Maker --collect-all customtkinter --collect-all playwright gui.py
+          python -m PyInstaller --noconfirm --onefile --windowed --name CineKM_YouTube_Key_Maker --collect-all customtkinter --collect-all playwright gui.py
       - name: Version
         id: v
         shell: bash
@@ -29,4 +29,4 @@ jobs:
           tag_name: ytkeygen-v${{ steps.v.outputs.ver }}
           name: YouTube API Key 생성 프로그램 v${{ steps.v.outputs.ver }}
           make_latest: true
-          files: ytkeygen/dist/PlexKM_YouTube_Key_Maker.exe
+          files: ytkeygen/dist/CineKM_YouTube_Key_Maker.exe
