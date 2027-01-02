@@ -1,7 +1,7 @@
-﻿PlexKM 실시간 자막 서버
+﻿CineKM 실시간 자막 서버
 ==================
 
-집의 NAS나 PC에서 돌면서, TV의 PlexKM이 보고 있는 한국 영상의 자막을 만들어 보내 줍니다.
+집의 NAS나 PC에서 돌면서, TV의 CineKM이 보고 있는 한국 영상의 자막을 만들어 보내 줍니다.
 무료이고 가입이 없습니다. 영상의 소리는 이 서버 안에서만 다루고 밖으로 보내지 않습니다.
 설치하는 방법: https://kmfly.github.io/subtitle/
 
@@ -20,7 +20,7 @@ NVIDIA 그래픽카드가 있는 윈도우 PC는 몇 초면 나옵니다. ARM CP
 
 라이선스
 --------
-plexkm_subtitle.py 와 설치 파일은 MIT 라이선스입니다. (PlexKM, https://github.com/kmfly/Plexkm.KM)
+plexkm_subtitle.py 와 설치 파일은 MIT 라이선스입니다. (CineKM, https://github.com/kmfly/Plexkm.KM)
 
 
 가져다 쓴 것

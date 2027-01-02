@@ -1,11 +1,11 @@
 @echo off
 setlocal
 chcp 65001 >nul
-title PlexKM Subtitle
+title CineKM Subtitle
 set "ROOT=%LOCALAPPDATA%\PlexKM\Subtitle"
 if defined PKM_SUB_HOME set "ROOT=%PKM_SUB_HOME%"
 echo.
-echo   PlexKM 실시간 자막 서버를 준비합니다. 잠시 뒤 설치 창이 열립니다.
+echo   CineKM 실시간 자막 서버를 준비합니다. 잠시 뒤 설치 창이 열립니다.
 echo.
 if not exist "%SystemRoot%\System32\curl.exe" (
   echo   Windows 10 1803 이상이 필요합니다.
@@ -68,9 +68,9 @@ for part in s.split("\n#" + "=FILE= ")[1:]:
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(body)
 #=END=
-#=FILE= core.py 7f7a0b38fe7318ee3e880e5f84a4d2d6e9dc026afb13de5edb5a51147df3673d
+#=FILE= core.py c2149a73d87d52ef86ce9674da9bfb5662bd12c21a47839b012e2ee18cbfdf46
 # -*- coding: utf-8 -*-
-"""PlexKM 실시간 자막 서버 (Windows): 사양 확인, 받기, 설치, 방화벽, 자동 시작, 제거. 화면은 ui.py.
+"""CineKM 실시간 자막 서버 (Windows): 사양 확인, 받기, 설치, 방화벽, 자동 시작, 제거. 화면은 ui.py.
 
 설치 폴더(%LOCALAPPDATA%\\PlexKM\\Subtitle)
   python\\   python.org 의 파이썬과 라이브러리   app\\  이 프로그램과 엔진   model\\  인식 모델
@@ -91,7 +91,7 @@ LOG = os.path.join(HOME, "log.txt")
 PORT = int(os.environ.get("PKM_SUB_PORT") or 8951)
 FIND = int(os.environ.get("PKM_SUB_FIND") or 8952)
 TEST = "" if PORT == 8951 else " %d" % PORT             # 시험할 때 진짜 설치와 섞이지 않게
-NAME = "PlexKM 실시간 자막 서버" + TEST
+NAME = "CineKM 실시간 자막 서버" + TEST
 RULE = "PlexKM Subtitle" + TEST
 REG = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\PlexKM Subtitle" + TEST
 SYS = os.path.join(os.environ["SystemRoot"], "System32")
@@ -99,7 +99,8 @@ SAME = 4                                                # 함께 받는 파일 �
 QUIET = 0x08000000                                      # 검은 창을 띄우지 않는다
 MENU = os.path.join(os.environ["APPDATA"], r"Microsoft\Windows\Start Menu\Programs")
 LINK_MENU, LINK_START = os.path.join(MENU, NAME + ".lnk"), os.path.join(MENU, "Startup", NAME + ".lnk")
-WAS = "PlexKM 자막 " + "도우미" + TEST                       # 1.0.2 까지의 이름. 그때 만든 바로 가기가 남아 있으면 지운다
+WAS = [n + TEST for n in ("PlexKM 자막 " + "도우미", "PlexKM 실시간 자막 서버")]      # 1.0.2 까지, 1.0.3 의 이름. 그때 만든 바로 가기가 남아 있으면 지운다
+OLD_LINKS = tuple(os.path.join(d, n + ".lnk") for n in WAS for d in (MENU, os.path.join(MENU, "Startup")))
 OLD_LINKS = (os.path.join(MENU, WAS + ".lnk"), os.path.join(MENU, "Startup", WAS + ".lnk"))
 
 
@@ -437,7 +438,7 @@ def register(version):
     icon(os.path.join(APP, "icon.ico"))
     _link(LINK_MENU, '"%s"' % os.path.join(APP, "ui.py"))
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, REG) as k:
-        for name, value in (("DisplayName", NAME), ("DisplayVersion", version), ("Publisher", "PlexKM"), ("DisplayIcon", os.path.join(APP, "icon.ico")),
+        for name, value in (("DisplayName", NAME), ("DisplayVersion", version), ("Publisher", "CineKM"), ("DisplayIcon", os.path.join(APP, "icon.ico")),
                             ("InstallLocation", HOME), ("UninstallString", '"%s" "%s" --uninstall' % (os.path.join(PY, "pythonw.exe"), os.path.join(APP, "ui.py")))):
             winreg.SetValueEx(k, name, 0, winreg.REG_SZ, value)
         for name, value in (("NoModify", 1), ("NoRepair", 1), ("EstimatedSize", sum(p["size"] for p in lock()["packages"]) // 500)):
@@ -502,9 +503,9 @@ def icon(path):
     with open(path, "wb") as fh:
         fh.write(head + b"".join(d for _n, d in shots))
 #=EOF=
-#=FILE= ui.py d494899dce17c9ea9a17b872705e654ffa68957f3eeb85b21bbccf6bcbfa03c4
+#=FILE= ui.py 90fd2be0c21023af8a703798dd23d83d7f0f5daf74e4ca83187b09c2e88d5fe8
 # -*- coding: utf-8 -*-
-"""PlexKM 실시간 자막 서버 (Windows) 화면: 설치 창, 알림 영역 아이콘, 상태 창, 제거.
+"""CineKM 실시간 자막 서버 (Windows) 화면: 설치 창, 알림 영역 아이콘, 상태 창, 제거.
   pythonw ui.py            상태 창을 연다 (켜져 있지 않으면 켠다)      --quiet  알림 영역에만
   pythonw ui.py --setup    설치·업데이트                              --uninstall  제거
 엔진(plexkm_subtitle.py)은 따로 돌리고 이 프로그램이 지켜본다. 이 프로그램이 끝나면 엔진도 같이 끝난다.
@@ -516,12 +517,12 @@ from tkinter import messagebox, ttk
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import core
 
-VERSION = "1.0.3"
+VERSION = "1.0.4"
 U, K, S = ctypes.WinDLL("user32", use_last_error=True), ctypes.WinDLL("kernel32", use_last_error=True), ctypes.WinDLL("shell32")
 ENGINE = os.path.join(core.APP, "plexkm_subtitle.py")
 FONT, INK, SOFT, POINT = "Malgun Gothic", "#1f1f1f", "#6b6b6b", "#c96a00"
-GUIDE = "PlexKM이 설치된 안드로이드 기기에서 이렇게 하세요\n\n1.  PlexKM설정 › 실시간 자막 › 실시간 자막 서버를 누릅니다\n2.  목록에서 이 PC(%s)를 고릅니다\n3.  아래 비밀번호를 넣습니다"
-NEXT = "PlexKM 화면에서 이어서 하세요\n\n1.  화면에 떠 있는 [실시간 자막 서버 찾기]를 누릅니다\n2.  목록에서 이 PC(%s)를 고릅니다\n3.  아래 비밀번호를 넣습니다"
+GUIDE = "CineKM이 설치된 안드로이드 기기에서 이렇게 하세요\n\n1.  CineKM설정 › 실시간 자막 › 실시간 자막 서버를 누릅니다\n2.  목록에서 이 PC(%s)를 고릅니다\n3.  아래 비밀번호를 넣습니다"
+NEXT = "CineKM 화면에서 이어서 하세요\n\n1.  화면에 떠 있는 [실시간 자막 서버 찾기]를 누릅니다\n2.  목록에서 이 PC(%s)를 고릅니다\n3.  아래 비밀번호를 넣습니다"
 
 
 # ------------------------------------------------------------ 창 만들기 도움
@@ -664,9 +665,9 @@ class Setup:
         text(self.body, "실시간 자막 서버", 13, bold=True, pad=(0, 4), wide=670)
         text(self.body, "한국어 음성이 나오는 영화나 드라마를 편하게 볼 수 있도록 한국어 자막을 만드는 프로그램입니다.", pad=(0, 2), wide=670)
         part("어떻게 동작하나",
-             ("1.  PlexKM이 설치된 안드로이드 기기에서 실시간 자막을 켜면, 이 PC가 영상의 음성을 읽습니다", INK),
+             ("1.  CineKM이 설치된 안드로이드 기기에서 실시간 자막을 켜면, 이 PC가 영상의 음성을 읽습니다", INK),
              ("2.  이 PC에 설치된 음성 인식 모델(Whisper large-v3-turbo)이 음성을 글로 바꿉니다", INK),
-             ("3.  만든 자막을 PlexKM이 설치된 안드로이드 기기로 보냅니다", INK),
+             ("3.  만든 자막을 CineKM이 설치된 안드로이드 기기로 보냅니다", INK),
              ("음성 인식은 이 PC 안에서만 동작하고, 음성을 외부 인터넷으로 보내지 않습니다.", SOFT))
         part("알아 두세요",
              ("완벽하지 않습니다. 말이 겹치거나 배경 음악, 소음이 깔리면 오역이 생깁니다. 자막이 없어 아쉬울 때만 쓰시기 바랍니다.", POINT))
@@ -682,10 +683,10 @@ class Setup:
               else "필요한 것은 이미 다 있습니다. 새 버전으로 바꾸기만 합니다.", INK))
         if core.app_control():
             text(self.body, "이 PC에는 '스마트 앱 컨트롤'이 켜져 있어 설치한 뒤 실행이 막힐 수 있습니다.", color=POINT)
-        text(self.body, "PlexKM에서 넣을 비밀번호", pad=(8, 0), bold=True)
+        text(self.body, "CineKM에서 넣을 비밀번호", pad=(8, 0), bold=True)
         self.e_word = password_box(self.body, self.word)
         text(self.body, "여기서 새로 정하는 것입니다. 바꾸려면 영어나 숫자로 4자 이상 적으세요.", 9, SOFT, pad=(0, 1))
-        text(self.body, wrong or ("" if core.firewall_ok() else "설치를 누르면 Windows가 허용할지 묻습니다. [예]를 눌러야 PlexKM이 이 PC를 찾습니다. 같은 공유기 안에서만 연결됩니다."),
+        text(self.body, wrong or ("" if core.firewall_ok() else "설치를 누르면 Windows가 허용할지 묻습니다. [예]를 눌러야 CineKM이 이 PC를 찾습니다. 같은 공유기 안에서만 연결됩니다."),
              9, POINT if wrong else SOFT, pad=(2, 0), wide=670)
         row = buttons(self.body)
         ttk.Button(row, text="닫기", command=self.close).pack(side="right")
@@ -757,8 +758,8 @@ class Setup:
         tk.Label(grid, text="비밀번호", bg="white", fg=SOFT, width=8, anchor="w").grid(row=0, column=0)
         tk.Label(grid, text=self.word, bg="white", fg=INK, font=("Consolas", 20, "bold")).grid(row=0, column=1, sticky="w")
         if not self.allowed:
-            text(self.body, "아직 PlexKM이 이 PC에 연결할 수 없습니다. 알림 영역의 아이콘을 연 뒤 [PlexKM 연결 허용]을 눌러 주세요.", color=POINT, wide=670)
-        text(self.body, "그 화면을 닫았으면 PlexKM설정 › 실시간 자막 › 실시간 자막 서버를 누르세요.", 9, SOFT, wide=670)
+            text(self.body, "아직 CineKM이 이 PC에 연결할 수 없습니다. 알림 영역의 아이콘을 연 뒤 [CineKM 연결 허용]을 눌러 주세요.", color=POINT, wide=670)
+        text(self.body, "그 화면을 닫았으면 CineKM설정 › 실시간 자막 › 실시간 자막 서버를 누르세요.", 9, SOFT, wide=670)
         text(self.body, "PC를 켜고 로그인하면 저절로 켜집니다. PC가 잠들면 자막을 만들 수 없습니다.\n화면 오른쪽 아래의 주황 아이콘에서 언제든 다시 볼 수 있습니다.", 9, SOFT)
         ttk.Button(buttons(self.body), text="닫기", command=self.root.destroy).pack(side="right")
 
@@ -946,8 +947,8 @@ class Main:
         self.line = text(self.body, " ", 13, bold=True, pad=(0, 4))
         self.sub = text(self.body, " ", 9, SOFT, pad=(0, 10))
         if not self.allowed:
-            text(self.body, "아직 PlexKM이 이 PC에 연결할 수 없습니다.", color=POINT, pad=(0, 2))
-            ttk.Button(self.body, text="PlexKM 연결 허용", command=self.allow).pack(anchor="w", pady=(0, 10))
+            text(self.body, "아직 CineKM이 이 PC에 연결할 수 없습니다.", color=POINT, pad=(0, 2))
+            ttk.Button(self.body, text="CineKM 연결 허용", command=self.allow).pack(anchor="w", pady=(0, 10))
         text(self.body, GUIDE % socket.gethostname(), pad=(0, 8))
         self.e_word = password_box(self.body, core.password())
         self.note = text(self.body, "바꾸면 연결해 둔 기기가 모두 끊깁니다. 기기마다 새 비밀번호를 넣어 주세요.", 9, SOFT)
@@ -961,7 +962,7 @@ class Main:
         bad = core.bad_password(word)
         if not bad:
             core.put_password(word)
-        self.note.configure(text=bad or "저장했습니다. PlexKM에서 새 비밀번호를 넣어 주세요.", fg=POINT)
+        self.note.configure(text=bad or "저장했습니다. CineKM에서 새 비밀번호를 넣어 주세요.", fg=POINT)
 
     def allow(self):
         self.allowed = core.firewall_allow(self.root.winfo_id())
