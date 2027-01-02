@@ -309,7 +309,6 @@
 "uses resources/lib/pkm_service_impl_r882.py _worker > _library_add_restart_marker_read",
 "uses resources/lib/pkm_settings_flow.py _keys_click_r332 > _show_keys_r332",
 "uses resources/lib/pkm_settings_flow.py _livesub_click_r930 > _show_keys_r332",
-"uses resources/lib/pkm_settings_flow.py _show_category_r97 > _show_keys_r332",
 "uses resources/lib/pkm_settings_flow.py _show_keys_r332 > _load_json",
 "uses resources/lib/pkm_settings_flow.py _show_ratings_info_r535 > _service_state",
 "uses resources/lib/pkm_settings_flow.py _show_ratings_info_r535 > cine21_text",
