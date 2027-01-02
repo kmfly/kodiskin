@@ -201,7 +201,7 @@ class ApiError(RuntimeError):
 
 
 APP_NAME = 'YouTube API Key 생성 프로그램'
-APP_VERSION = '0.13'
+APP_VERSION = '0.14'
 LOG_FILENAME = 'kodiyoutube_debug.log'
 
 
@@ -1529,7 +1529,7 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
         self._dump_page_controls(page, 'After Get started')
         account_email = self._get_account_email(page)
 
-        self._find(page.get_by_label('App name'), 'App name').fill('Kodi YouTube')
+        self._find(page.get_by_label('App name'), 'App name').fill('CineKM')
         self._find(page.get_by_label('User support email'), 'User support email').click()
         opt = self._find(page.get_by_role('option'), 'email option')
         m = re.search(r'[\w.+-]+@[\w-]+(\.[\w-]+)+', opt.inner_text())
@@ -1576,8 +1576,8 @@ class KodiYouTubeKeyGenApp(ctk.CTk):
     def _fill_branding(self, page, project_id):
         """Branding 페이지의 홈페이지/개인정보처리방침 URL을 채워 저장 (프로덕션 게시의 필수 조건).
         URL은 settings.json의 homepage_url / privacy_url로 바꿀 수 있음."""
-        home = self.settings.get('homepage_url') or 'https://kodi.tv'
-        privacy = self.settings.get('privacy_url') or 'https://kodi.tv/privacy-policy'
+        home = self.settings.get('homepage_url') or 'https://kmfly.github.io'
+        privacy = self.settings.get('privacy_url') or 'https://kmfly.github.io/privacy.html'
         self.log('   - Branding 필수 항목(홈페이지/개인정보처리방침 URL) 입력 중 (보통 1분 안팎)...')
         page.goto(f'https://console.cloud.google.com/auth/branding?project={project_id}&hl=en')
         time.sleep(4)
